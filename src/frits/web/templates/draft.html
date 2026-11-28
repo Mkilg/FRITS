@@ -134,6 +134,9 @@
         <ul>{% for p in problems %}<li{% if p.startswith("Die Rechnung hat keine Positionen") %} data-gone-when="lines"{% elif p.startswith("Kunde mit Adresse fehlt") %} data-gone-when="customer"{% elif p.startswith(("Deine eigenen Angaben", "Für Reverse Charge in der EU", "Deine Steuernummer")) %} data-elsewhere{% elif p.startswith("Für Reverse Charge fehlt") %} data-elsewhere="customer"{% elif "(§ 19 UStG)" in p %} data-elsewhere{% endif %}>{{ p }}</li>{% endfor %}</ul>
         {# Lena (Runde 72/78b): Ein Hinweis zu den Kleinunternehmer-Grenzen führt direkt zur Umstellung #}
         {% for p in problems if "(§ 19 UStG)" in p %}<p><a class="button" href="/settings?zurueck=/drafts/{{ row.id }}#steuern">Zu den Einstellungen</a></p>{% endfor %}
+        {# Tester Jule (2026-11-28): "Steuernummer fehlt" stand ohne Weg da. Jeder Hinweis, der in den Einstellungen gelöst wird, bekommt seinen Knopf. #}
+        {% for p in problems if p.startswith("Deine Steuernummer") %}<p><a class="button" href="/settings?zurueck=/drafts/{{ row.id }}#steuern">Steuernummer eintragen</a></p>{% endfor %}
+        {% for p in problems if p.startswith("Deine eigenen Angaben") %}<p><a class="button" href="/settings?zurueck=/drafts/{{ row.id }}#ueber-dich">Deine Angaben eintragen</a></p>{% endfor %}
       </div>
       {% endif %}
 
