@@ -105,6 +105,21 @@ async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash 
 
 const steps = [];
 let letzteSeite = null; // for a picture when something fails
+// A backup either downloads right away or, where the browser can share files (Safari on an
+// iPhone or a Mac), first shows the card "Deine Sicherung ist fertig". There we take "Herunterladen".
+async function sicherungAbholen(page, ausloesen) {
+  const dl = page.waitForEvent("download", { timeout: 60000 });
+  const karte = page.waitForSelector("#fertig[open]", { timeout: 60000 }).then(() => "karte", () => null);
+  await ausloesen();
+  const erstes = await Promise.race([dl.then(() => "download"), karte]);
+  if (erstes === "karte") {
+    console.log("    Sicherung: Teilen-Karte erscheint (Safari kann Dateien teilen)");
+    assert.match(await page.locator("#fertig").innerText(), /In Dateien sichern/);
+    await page.click("#fertig-laden");
+  }
+  return dl;
+}
+
 async function step(name, fn) {
   const t = Date.now();
   await fn();
@@ -234,11 +249,11 @@ async function step(name, fn) {
 
     let backup;
     await step("Sicherung herunterladen", async () => {
-      const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#sichern")]);
+      const dl = await sicherungAbholen(page, () => page.click("#sichern"));
       backup = path.join(tmp, "sicherung.zip");
       await dl.saveAs(backup);
       assert.ok(fs.statSync(backup).size > 1000);
-      assert.match(await page.locator("#sicherung-stand").innerText(), /Sicherung geladen ✓|Gesichert: heute/);
+      assert.match(await page.locator("#sicherung-stand").innerText(), /Sicherung (geladen|gesichert) ✓|Gesichert: heute/);
       assert.ok(!(await page.locator("#sichern.faellig").count()), "no reminder right after a backup");
     });
     await s.ctx.close();
@@ -281,9 +296,8 @@ async function step(name, fn) {
     s = await openFrits(path.join(tmp, "neu"), undefined, "#/invoices");
     await step("Sicherung in einem leeren Browser einspielen", async () => {
       assert.doesNotMatch(await s.f().locator("main").innerText(), /Martina Berger/);
-      const done = s.page.waitForEvent("download"); // the safety copy of the current state
-      await s.page.setInputFiles("#einspielen", backup);
-      await done;
+      // the safety copy of the current state comes first
+      await sicherungAbholen(s.page, () => s.page.setInputFiles("#einspielen", backup));
       await s.page.waitForSelector("#fehler[open]");
       await s.page.click("#fehler button");
       await s.go("/invoices");
