@@ -5,6 +5,7 @@
 {% block flashes %}{% endblock %}
 {% block content %}
 {{ gouache_filter() }}
+<h1 class="sr-only">Steuer-Quest {{ jahr }}: deine Insel</h1>
 {% set insel_bild = bild("insel") %}
 <div class="sq sq-tisch sq-inselseite" data-klang="{{ 'an' if klang else 'aus' }}"{% include "_steuer_stil.html" %}>
 {% include "_steuer_meldungen.html" %}

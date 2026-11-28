@@ -1094,6 +1094,7 @@ main:has(.sq-tisch) .flash { font-family: var(--schrift, Georgia); box-shadow: 0
   background: radial-gradient(ellipse at 30% 20%, rgba(90, 95, 110, .38), transparent 55%), radial-gradient(ellipse at 75% 70%, rgba(80, 85, 100, .3), transparent 55%);
   animation: sq-sturm 9s ease-in-out infinite alternate; }
 @keyframes sq-sturm { to { transform: translateX(3%) rotate(2deg); opacity: .7; } }
+@media (prefers-reduced-motion: reduce) { .sq-insel.zeitalter-0::before { animation: none; } }
 .sq-insel.zeitalter-0 .sq-wirbel { width: 34px; height: 44px; opacity: .95; }
 .sq-insel.zeitalter-0 .sq-wirbel:nth-child(odd) { width: 26px; height: 34px; }
 

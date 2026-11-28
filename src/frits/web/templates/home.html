@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% block head %}{% if f %}<link rel="stylesheet" href="/static/haustier.css">{% endif %}{% endblock %}
 {% block content %}
+<h1 class="sr-only">Heute</h1>
 <section class="hello">
   <div class="mascot-big">{{ mascot(mood) }}</div>
   <p class="speech">{{ moment }}</p>

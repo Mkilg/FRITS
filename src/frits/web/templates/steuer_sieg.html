@@ -90,6 +90,11 @@
       {% endif %}
       {% if zip_pfad %}
       <p>Gepackt: <strong>{{ zip_pfad.name }}</strong> ({{ "mit Passwort" if mit_passwort else "ohne Passwort" }})</p>
+      {% if im_browser() %}
+      {# Kai (Runde 2): Im Browser gibt es keinen Finder, die Kiste kommt als Download #}
+      <p class="reihe"><a class="sq-stempelknopf" href="/steuer/{{ jahr }}/truhe/laden" download="{{ zip_pfad.name }}" data-als-datei>Fundkiste herunterladen</a>
+        <span class="muted">{{ "Sie landet in deinem Download-Ordner. Dort liegt alles für deine Erklärung beisammen." if ohne_beraterin else "Sie landet in deinem Download-Ordner. Von dort hängst du sie an die Mail." }}</span></p>
+      {% else %}
       {# Lena (Runde 68): Am Handy gibt es keinen Finder, also auch hier keinen Knopf #}
       <form method="post" action="/steuer/{{ jahr }}/truhe/zeigen" class="reihe nur-maus-geraet">
         <input type="hidden" name="token" value="{{ token }}">
@@ -98,6 +103,7 @@
         <span class="muted">{{ "Dort liegt alles für deine Erklärung beisammen." if ohne_beraterin else "Von dort hängst du die Fundkiste an die Mail, falls sie nicht schon dranhängt." }}</span>
         <small class="sq-pfad" data-pfad hidden><span>Liegt hier:</span> <code></code></small>
       </form>
+      {% endif %}
       {% if not kiste_aenderung and not (frisch_gepackt and drache.besiegt) %}<p><a class="sq-stempelknopf sq-weiter-brief" href="{{ '#selbst' if ohne_beraterin else '#brief' }}">{{ "Weiter zu 2. Selbst abgeben ↓" if ohne_beraterin else "Weiter zu 2. Brief ↓" }}</a></p>{% endif %}
       {% if passwort %}
       <p class="sq-passwort"><span>Passwort: <b data-passwort>{{ passwort }}</b></span> <button type="button" class="sq-stempelknopf" data-kopieren="{{ passwort }}">Passwort kopieren</button></p>
@@ -130,7 +136,7 @@
         <p><strong>Die Mail ließ sich nicht von selbst öffnen. So geht es trotzdem:</strong></p>
         <ol>
           <li><a class="{{ 'sq-stempelknopf' if kiste_aenderung else 'sq-siegelknopf' }}" href="{{ mail_ausweg }}" data-mailto{% if not kiste_aenderung %} data-geoeffnet="/steuer/{{ jahr }}/mail/geoeffnet"{% endif %}>E-Mail öffnen</a> Betreff und Text sind schon drin.</li>
-          <li>{% if not im_browser() %}<button class="sq-stempelknopf nur-maus-geraet" formaction="/steuer/{{ jahr }}/truhe/zeigen" formmethod="post" data-leise>Fundkiste im Finder zeigen</button> <small class="sq-pfad" data-pfad hidden><span>Liegt hier:</span> <code></code></small> {% endif %}Die Fundkiste <b>{{ zip_pfad.name }}</b> hängst du selbst an.</li>
+          <li>{% if im_browser() %}<a class="sq-stempelknopf" href="/steuer/{{ jahr }}/truhe/laden" download="{{ zip_pfad.name }}" data-als-datei>Fundkiste herunterladen</a> {% else %}<button class="sq-stempelknopf nur-maus-geraet" formaction="/steuer/{{ jahr }}/truhe/zeigen" formmethod="post" data-leise>Fundkiste im Finder zeigen</button> <small class="sq-pfad" data-pfad hidden><span>Liegt hier:</span> <code></code></small> {% endif %}Die Fundkiste <b>{{ zip_pfad.name }}</b> hängst du selbst an.</li>
           <li><button type="button" class="sq-stempelknopf" data-kopieren-aus="#sq-mailtext">Text kopieren</button> Falls dein Mail-Programm den Text nicht übernimmt, zum Beispiel bei Googlemail im Browser.</li>
         </ol>
         {% if mit_passwort %}<p class="muted">Das Passwort schickst du getrennt, nicht in dieselbe Mail.</p>{% endif %}
@@ -165,9 +171,12 @@
       <p class="muted">Gesendet wird erst, wenn du in deinem Mail-Programm auf Senden drückst.</p>
     </form>
     {# Marie (2026-11-28): Wer keine Beraterin hat, wählt hier das zweite Ende #}
-    <form method="post" action="/steuer/{{ jahr }}/weg" class="sq-weg-wechsel">
+    {# Kai (Runde 2): Der Wechsel kam ohne Vorwarnung und war kaum zu sehen #}
+    {% set an_beraterin = stuecke | selectattr("status", "equalto", "fragen") | rejectattr("art", "equalto", "bonus") | list | length %}
+    <form method="post" action="/steuer/{{ jahr }}/weg" class="sq-papier sq-weg-wechsel">
       <input type="hidden" name="token" value="{{ token }}">
-      <p class="muted">Keine Beraterin? <button class="quiet" name="weg" value="selbst">Ich mache die Erklärung selbst</button></p>
+      <p><strong>Keine Beraterin?</strong> Dann gibst du die Erklärung selbst ab, mit Mein ELSTER oder einem Steuerprogramm.{% if an_beraterin %} Deine {{ "Frage" if an_beraterin == 1 else an_beraterin ~ " Fragen" }} für die Beraterin klärst du dann selbst. Bis dahin {{ "zählt sie" if an_beraterin == 1 else "zählen sie" }} noch nicht, und die Insel wird erst danach golden.{% endif %}</p>
+      <p><button class="sq-stempelknopf" name="weg" value="selbst">Ich mache die Erklärung selbst</button></p>
     </form>
     {% endif %}
     {# Marie-Runde 8: Der Sieg kam früh, Freiwilliges und der Korb gingen unter.

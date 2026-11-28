@@ -1951,7 +1951,7 @@ def test_runde_16_angabe_ist_antwort_aber_kein_beleg(client, ws):
     conn = quest.ensure_schema(store.connect(ws.db))
     karten = quest.stuecke(conn, 2025, "rathaus")
     steuer_id = next(s for s in karten if s["key"] == "steuer-id")
-    post(client, f"/steuer/2025/stueck/{steuer_id['id']}/angabe", text="Steuer-ID: 12 345 678 901")
+    post(client, f"/steuer/2025/stueck/{steuer_id['id']}/angabe", text="Steuer-ID: 86 095 742 719")
     for s in karten:
         if s["id"] != steuer_id["id"] and s["art"] != "bonus":
             post(client, f"/steuer/2025/stueck/{s['id']}/status", status="gibts_nicht")
@@ -1967,12 +1967,16 @@ def test_runde_16_angabe_ist_antwort_aber_kein_beleg(client, ws):
     karte = client.get("/steuer/2025").text
     assert "ein echtes Dokument" in karte and ">99</b> %" in karte  # nie 100 % ohne Sieg
     # Ändern ersetzt die Angabe, Löschen macht keinen Zettel daraus
-    seite = post(client, f"/steuer/2025/stueck/{steuer_id['id']}/angabe", text="Steuer-ID: 98 765")
+    seite = post(
+        client, f"/steuer/2025/stueck/{steuer_id['id']}/angabe", text="Steuer-ID: 65 929 970 489"
+    )
     assert "Geändert" in seite.text
     angaben = quest.dateien(conn, 2025, steuer_id["id"])
-    assert len(angaben) == 1 and "98 765" in Path(angaben[0]["pfad"]).read_text(encoding="utf-8")
+    assert len(angaben) == 1 and "65 929 970 489" in Path(angaben[0]["pfad"]).read_text(
+        encoding="utf-8"
+    )
     gebiet = client.get("/steuer/2025/gebiet/rathaus").text
-    assert "Eingetippt:" in gebiet and "98 765" in gebiet and "Ändern" in gebiet
+    assert "Eingetippt:" in gebiet and "65 929 970 489" in gebiet and "Ändern" in gebiet
     seite = post(client, f"/steuer/2025/datei/{angaben[0]['id']}/entfernen")
     assert "Die Angabe ist gelöscht" in seite.text
     assert quest.lager_dateien(ws.root) == []
@@ -4398,10 +4402,10 @@ def test_runde_60_steuer_id_aus_dem_vorjahr(client, ws):
     fragebogen(client, jahr=2024, teil1={"name": "Kim"})
     conn = quest.ensure_schema(store.connect(ws.db))
     sid = next(s for s in quest.stuecke(conn, 2024, "rathaus") if s["key"] == "steuer-id")
-    post(client, f"/steuer/2024/stueck/{sid['id']}/angabe", text="Steuer-ID: 12 345 678 901")
+    post(client, f"/steuer/2024/stueck/{sid['id']}/angabe", text="Steuer-ID: 86 095 742 719")
     fragebogen(client, jahr=2025, teil1={"name": "Kim"})
     seite = client.get("/steuer/2025/gebiet/rathaus").text
-    assert "Aus 2024 übernehmen" in seite and ">Steuer-ID: 12 345 678 901</textarea>" in seite
+    assert "Aus 2024 übernehmen" in seite and ">Steuer-ID: 86 095 742 719</textarea>" in seite
     # Lena (Runde 62): auch rückwärts, wer 2023 nach 2024 macht
     fragebogen(client, jahr=2023, teil1={"name": "Kim"})
     assert "Aus 2024 übernehmen" in client.get("/steuer/2023/gebiet/rathaus").text
@@ -5045,7 +5049,7 @@ def test_ohne_beraterin_ist_eine_frage_erst_geklaert_erledigt():
     assert spiel.stand(stuecke).siegel
 
 
-def test_zweites_ende_ich_mache_es_selbst(client, ws):
+def test_zweites_ende_ich_mache_es_selbst(client, ws, monkeypatch):
     """Marie (2026-11-28): Am Ende wählt man Beraterin oder selbst. Selbst: keine Mail, eine
     Liste zum Klären mit Hilfe, und Abhaken statt Senden."""
     import zipfile
@@ -5062,6 +5066,8 @@ def test_zweites_ende_ich_mache_es_selbst(client, ws):
     sieg = client.get("/steuer/2025/sieg").text
     assert "Goldenes Zeitalter!" in sieg or "Silber-Sieg!" in sieg
     assert "Ich mache die Erklärung selbst" in sieg and 'id="brief"' in sieg
+    # Kai (Runde 2): Der Wechsel sagt vorher, dass die Frage dann erst zählen muss
+    assert "Deine Frage für die Beraterin klärst du dann selbst" in sieg
 
     page = post(client, "/steuer/2025/weg", weg="selbst")
     assert "Gut, du machst die Erklärung selbst. 1 Frage klärst du noch" in page.text
@@ -5071,8 +5077,18 @@ def test_zweites_ende_ich_mache_es_selbst(client, ws):
     assert "Zählt die Bahncard?" in page.text and "Mein ELSTER" in page.text
     assert "Lohnsteuerhilfeverein" in page.text
     # Abhaken geht erst mit gepackter Fundkiste
-    assert 'disabled title="Erst die Fundkiste packen"' in page.text
+    assert 'id="sq-selbst-warum">Erst die Fundkiste packen' in page.text
     post(client, "/steuer/2025/truhe", schloss="ohne")
+    # Kai (Runde 2): Im Browser kommt die Fundkiste als Download
+    laden = client.get("/steuer/2025/truhe/laden")
+    assert laden.status_code == 200 and laden.headers["content-type"] == "application/zip"
+    assert "Steuer-2025-Kim.zip" in laden.headers["content-disposition"]
+    from frits import umgebung
+
+    monkeypatch.setattr(umgebung, "IM_BROWSER", True)
+    sieg = client.get("/steuer/2025/sieg").text
+    assert 'href="/steuer/2025/truhe/laden"' in sieg and "Im Finder zeigen" not in sieg
+    monkeypatch.setattr(umgebung, "IM_BROWSER", False)
     with zipfile.ZipFile(quest.ordner(ws.root, 2025) / "Steuer-2025-Kim.zip") as zf:
         assert f"{frage['name']}: noch zu klären" in zf.read("00 Inhaltsverzeichnis.txt").decode()
     page = post(client, "/steuer/2025/selbst/fertig")
@@ -5091,3 +5107,20 @@ def test_zweites_ende_ich_mache_es_selbst(client, ws):
     # Zurück zur Beraterin: Der Brief ist wieder da
     page = post(client, "/steuer/2025/weg", weg="beraterin")
     assert 'id="brief"' in page.text and not Profil.load(quest.profil_datei(ws.root, 2025)).selbst
+
+
+def test_steuer_id_muss_stimmen(client, ws):
+    """Nora (Runde 2): "12345" ging als Steuer-ID durch und gab Gold."""
+    fragebogen(client, teil1={"name": "Kim"})
+    conn = quest.ensure_schema(store.connect(ws.db))
+    sid = next(s for s in quest.stuecke(conn, 2025, "rathaus") if s["key"] == "steuer-id")
+    ziel = f"/steuer/2025/stueck/{sid['id']}/angabe"
+    assert "hier sind es 5" in post(client, ziel, text="12345").text
+    assert "letzte Ziffer passt nicht" in post(client, ziel, text="12 345 678 901").text
+    assert "Da fehlt noch die Nummer" in post(client, ziel, text="weiß ich nicht").text
+    assert quest.dateien(conn, 2025, sid["id"]) == []
+    assert "hier sind es 10" in post(client, ziel, text="Steuernummer: 21/815/08150").text
+    seite = post(
+        client, ziel, text="Steuernummer: 21/815/08150\nIdNr (Bescheid 2023): 86 095 742 719"
+    ).text
+    assert "+1 Angabe" in seite and len(quest.dateien(conn, 2025, sid["id"])) == 1
