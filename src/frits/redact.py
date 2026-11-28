@@ -18,7 +18,10 @@ from frits.customers import Customer
 NER_MODELS = ("de_core_news_lg", "de_core_news_md", "de_core_news_sm")
 
 _W = r"[\wäöüÄÖÜß]"
-_CAP = r"[A-ZÄÖÜ][a-zäöüß]+(?:-[A-ZÄÖÜ][a-zäöüß]+)?"
+# Also letters like ı ş ł ś č (Yıldız, Wiśniewski): tester round 2026-11-28
+_GROSS = "A-ZÄÖÜÀ-ÖØ-ÞĀĂĄĆĈĊČĎĐĒĔĖĘĚĜĞĠĢĤĦĨĪĬĮİĴĶĹĻĽĿŁŃŅŇŌŎŐŒŔŖŘŚŜŞŠŢŤŦŨŪŬŮŰŲŴŶŸŹŻŽ"
+_KLEIN = "a-zäöüßà-öø-ÿ\u0100-\u017f"
+_CAP = rf"[{_GROSS}][{_KLEIN}]+(?:-[{_GROSS}][{_KLEIN}]+)?"
 _SP = r"[ \t]+"  # never across a line break: lines are separate facts
 
 # Layer priority: lower wins when spans overlap.
@@ -75,7 +78,8 @@ _LOCATION_ALLOW = {
 }
 
 _STREET_SUFFIX = (
-    r"(?:straße|strasse|str\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee)"
+    r"(?:straße|strasse|str\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee"
+    r"|markt|hof|promenade|graben|anger|wall|stieg|kai)"
 )
 # A house number, also a range like "8-14" or "12a–c" or "3/5": the whole of it is the address.
 _HOUSE = r"\d{1,4}[ \t]?[a-z]?(?:[ \t]?[-–/][ \t]?\d{0,4}[ \t]?[a-z]?)?\b"
@@ -92,7 +96,7 @@ _PATTERNS: list[tuple[str, re.Pattern[str]]] = [
         "ADRESSE",
         re.compile(
             rf"\b(?:{_CAP}(?:{_SP}|-)){{0,2}}(?:[A-ZÄÖÜ][a-zäöüß]*{_STREET_SUFFIX}"
-            r"|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer)"
+            r"|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer|Markt|Hof|Promenade|Graben)"
             rf"{_SP}{_HOUSE}"
         ),
     ),

@@ -22,7 +22,7 @@
   var CAP = "[" + GROSS + "][" + KLEIN + "]+(?:-[" + GROSS + "][" + KLEIN + "]+)?";
   var SP = "[ \\t]+"; // nie über einen Zeilenumbruch: jede Zeile ist eine eigene Angabe
   var HAUSNR = "\\d{1,4}[ \\t]?[a-z]?(?:[ \\t]?[-–/][ \\t]?\\d{0,4}[ \\t]?[a-z]?)?(?![A-Za-zäöüß0-9])";
-  var STRASSE_ENDE = "(?:straße|strasse|str\\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee)";
+  var STRASSE_ENDE = "(?:straße|strasse|str\\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee|markt|hof|promenade|graben|anger|wall|stieg|kai)";
 
   // Ebenen: die kleinere gewinnt, wenn sich zwei Funde überlappen.
   var EIGEN = 0, MUSTER = 1, ANREDE = 2, VORNAME = 3;
@@ -35,7 +35,7 @@
     ["TEL", /(?:\+49|0049|\+43|\+41|0)[ \t\/()-]*\d(?:[ \t\/()-]*\d){5,13}(?!\d)/g],
     ["ADRESSE", new RegExp(
       "(?:" + CAP + "(?:" + SP + "|-)){0,2}(?:[A-ZÄÖÜ][a-zäöüß]*" + STRASSE_ENDE +
-      "|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer)" + SP + HAUSNR, "g")],
+      "|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer|Markt|Hof|Promenade|Graben)" + SP + HAUSNR, "g")],
     ["ADRESSE", new RegExp("(?:Am|An der|Im|Auf der|Zum|Zur)" + SP + CAP + SP + HAUSNR, "g")],
     ["ORT", new RegExp(
       "(?:D-)?\\d{5}" + SP + "(?!(?:Euro|EUR|Stunden|Stück|Kilometer|km)(?![a-zäöü]))" + CAP +

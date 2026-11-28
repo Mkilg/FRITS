@@ -303,6 +303,23 @@ def test_quote_then_accept_becomes_invoice_draft(client, ws, mails):
     page = post(client, "/quotes/AN-2026-0001/accept")
     assert "Rechnungsentwurf" in page.text
     assert "135,00 €" in page.text
+    # ... and it really is an invoice draft: its button writes an invoice, not a second quote
+    accepted = latest_draft(ws)
+    assert accepted != draft_id
+    assert f"Rechnung: Entwurf {accepted}" in page.text
+    page = post(
+        client,
+        f"/drafts/{accepted}",
+        action="invoice",
+        customer="baeckerei-sonnenschein",
+        description=["Backofen-Abzug reinigen"],
+        date=["2026-11-02"],
+        quantity=["3"],
+        unit=["Std"],
+        price=["45"],
+    )
+    assert "AN-2026-0002" not in page.text
+    assert client.get("/quotes/AN-2026-0002/pdf").status_code == 404
 
 
 def test_new_customer_note_is_written_as_markdown(client, ws):
@@ -1479,3 +1496,18 @@ def test_settings_button_only_where_the_settings_help():
     ).read_text()
     assert 'Auf {{ "dem Angebot" if is_quote else "der Rechnung" }}' in draft
     assert "'quiet' if limit_blocked else 'primary'" in draft
+
+
+def test_missing_tax_number_on_a_draft_has_a_way_to_the_settings(client, ws):
+    # Tester Jule (2026-11-28): the hint "Steuernummer fehlt" stood there without a button.
+    settings = Settings.load(ws.settings_file)
+    settings.steuernummer = ""
+    settings.ust_id = ""
+    settings.save(ws.settings_file)
+    post(client, "/drafts/new", customer="baeckerei-sonnenschein")
+    draft_id = latest_draft(ws)
+    page = client.get(f"/drafts/{draft_id}")
+    assert "Deine Steuernummer oder USt-IdNr fehlt" in page.text
+    assert (
+        f'href="/settings?zurueck=/drafts/{draft_id}#steuern">Steuernummer eintragen' in page.text
+    )
