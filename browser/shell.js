@@ -376,6 +376,7 @@ function knoepfe() {
     sichern().catch((e) => meldung("Sicherung fehlgeschlagen", e.message));
   });
   $("fertig-weiter").addEventListener("click", () => $("fertig").close());
+  $("info-einspielen").addEventListener("click", () => { $("info").close(); $("einspielen").click(); });
   $("testversion-link").addEventListener("click", (e) => { e.preventDefault(); speicherInfo(); $("info").showModal(); });
   // Write everything to the browser's storage before the tab goes away.
   addEventListener("pagehide", () => pyWorker?.postMessage({ type: "speichern" }));

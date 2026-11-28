@@ -38,7 +38,7 @@
   <span class="testversion-kurz" title="Ein experimentelles, privates Projekt. Keine Steuer-, Rechts- oder Finanzberatung: Prüf alle Zahlen selbst."><a href="#" id="testversion-link">Testversion<span class="tv-lang"> · keine Steuerberatung</span></a></span>
   <span id="modell-status" class="modell"></span>
   <span class="knoepfe">
-    <button type="button" id="sichern">Sicherung <span class="lang">herunterladen</span><span class="kurz">laden</span></button>
+    <button type="button" id="sichern"><span class="nicht-handy">Sicherung <span class="lang">herunterladen</span><span class="kurz">laden</span></span><span class="handy">Sichern</span></button>
     <label class="knopf"><span class="lang">Sicherung einspielen</span><span class="kurz">Einspielen</span><input type="file" id="einspielen" accept=".zip,application/zip,application/x-zip-compressed" hidden></label>
     <button type="button" id="info-knopf" aria-haspopup="dialog">Was ist anders?</button>
   </span>
@@ -55,7 +55,7 @@
     <li><b>Wo liegen meine Daten?</b> Im Speicher dieses Browsers auf diesem Gerät. Ein anderer
       Browser oder ein anderes Gerät sieht sie nicht.</li>
     <li><b>Sicherung ist Pflicht.</b> Wenn du die Browserdaten löschst, sind deine Rechnungen weg.
-      Lade regelmäßig eine Sicherung herunter (Knopf unten rechts), zum Beispiel jeden Freitag. FRITS
+      Lade regelmäßig eine Sicherung herunter (Knopf „Sicherung“ bzw. „Sichern“ unten rechts), zum Beispiel jeden Freitag. FRITS
       erinnert dich, wenn eine Woche lang nichts gesichert wurde.</li>
     <li><b>Wie sicher ist der Speicher hier?</b> <span id="info-speicher">…</span></li>
     <li class="nur-safari"><b>Safari und iPhone:</b> Safari löscht die Daten einer Webseite, die du 7 Tage lang nicht
@@ -71,7 +71,8 @@
   </ul>
   <p class="klein"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> ·
     <a href="LIZENZEN.txt" target="_blank" rel="noopener">Lizenzen der mitgelieferten Programme</a></p>
-  <form method="dialog"><button>Alles klar</button></form>
+  <form method="dialog" class="reihe"><button>Alles klar</button>
+    <button type="button" id="info-einspielen" class="leise">Sicherung einspielen …</button></form>
 </dialog>
 
 <dialog id="safari" aria-labelledby="safari-titel">

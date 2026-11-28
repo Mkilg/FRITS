@@ -331,7 +331,7 @@ async function step(name, fn) {
       const w = await openFrits(profile);
       assert.match(await w.page.locator("#sicherung-stand").textContent(), /Sicherung fällig: seit \d+ Tagen/);
       assert.ok(await w.page.locator("#sichern.faellig").count(), "the backup button stands out");
-      await w.page.click("#info-knopf");
+      await w.page.click("#testversion-link"); // the same card as "Was ist anders?" (hidden on phones)
       await w.page.waitForFunction(() => /Sicherung/.test(document.getElementById("info-speicher").textContent));
       assert.match(await w.page.locator("#info-speicher").innerText(), /Letzte Sicherung: 01\.01\.2020/);
       await w.page.click("#info button");
@@ -357,10 +357,18 @@ async function step(name, fn) {
         const frameScroll = await v.f().evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.ok(m.scroll <= 0, `page scrolls sideways by ${m.scroll}px`);
         assert.ok(frameScroll <= 0, `app scrolls sideways by ${frameScroll}px`);
-        assert.ok(m.bar < (width < 700 ? 140 : 60), `bar is ${m.bar}px high`);
+        assert.ok(m.bar < (width <= 640 ? 46 : 60), `bar is ${m.bar}px high`);
         assert.ok(m.frame > m.inner * 0.75, "the app keeps most of the window");
         assert.ok(await v.page.locator("#testversion-link").isVisible(), "Testversion hint visible");
-        for (const knopf of ["#sichern", ".leiste label.knopf", "#info-knopf"]) {
+        const handy = width <= 640;
+        if (handy) {
+          // Phone: one thin line; restoring sits in the card behind "Testversion".
+          for (const weg of [".leiste label.knopf", "#info-knopf"]) assert.ok(!(await v.page.locator(weg).isVisible()), `${weg} hidden on a phone`);
+          await v.page.click("#testversion-link");
+          assert.ok(await v.page.locator("#info-einspielen").isVisible(), "restore reachable on a phone");
+          await v.page.click("#info button");
+        }
+        for (const knopf of handy ? ["#sichern"] : ["#sichern", ".leiste label.knopf", "#info-knopf"]) {
           assert.ok((await v.page.locator(knopf).innerText()).trim().length > 4, `${knopf} has a readable label at ${width}px`);
         }
         await shot(v.page, `05-fenster-${width}`);
