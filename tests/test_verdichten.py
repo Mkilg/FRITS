@@ -79,7 +79,16 @@ def test_fritte_page_is_calmer_at_the_start(client, ws):  # noqa: F811
     page = client.get("/fritte").text
     assert "Büro-Wochen" not in page  # the season strip says it once
     assert 'class="saison-streifen"' in page
-    assert 'id="haus"' not in page  # house stages come after the third Kassensturz
+    # Marie (28.11.): the house is there from day 1, as an outline with one goal; the five
+    # stages with their prices come after the third Kassensturz
+    haus = page[page.index('id="haus"') :]
+    haus = haus[: haus.index("</section>")]
+    assert (
+        'haus-umriss" id="haus"' in page
+        and "bis zur Stube" in haus
+        and 'role="progressbar"' in haus
+    )
+    assert 'class="zeitalter"' not in page
     assert "Seltene Gewürze gibt es ab" not in client.get("/fritte/laden").text
     assert "Frittes Kassenbuch" in page and "Chronik" not in page
     assert 'href="/fritte/kassensturz/1"' in page
