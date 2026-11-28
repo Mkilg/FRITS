@@ -150,7 +150,9 @@ function geaendert() {
 // Once, when there is something worth keeping and FRITS is back on its start page: explain
 // Safari's 7-day rule and what helps.
 function vielleichtSafariHinweis(pfad) {
-  if (!SAFARI || ALS_APP || dauerhaft || weiss("frits-safari-hinweis")) return;
+  // Not skipped when Safari promised persistent storage: whether that also lifts the 7-day rule
+  // isn't documented, and a backup is worth it either way.
+  if (!SAFARI || ALS_APP || weiss("frits-safari-hinweis")) return;
   if (pfad !== "/" || aenderungen() < 3) return;
   merke("frits-safari-hinweis", heute());
   setTimeout(safariHinweis, 800);
@@ -185,10 +187,10 @@ function safariHinweis() {
 
 async function speicherInfo() {
   const el = $("info-speicher");
-  let text = dauerhaft
-    ? "Dieser Browser hat zugesagt, die FRITS-Daten nicht von selbst zu löschen."
-    : SAFARI && !ALS_APP
-      ? "Safari kann die Daten löschen (mehr dazu im nächsten Punkt)."
+  let text = SAFARI && !ALS_APP
+    ? "Safari kann die Daten löschen (mehr dazu im nächsten Punkt)."
+    : dauerhaft
+      ? "Dieser Browser hat zugesagt, die FRITS-Daten nicht von selbst zu löschen."
       : "Der Browser darf die Daten löschen, wenn das Gerät sehr voll ist.";
   try {
     const { usage } = await navigator.storage.estimate();
