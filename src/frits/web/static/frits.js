@@ -627,6 +627,38 @@
     });
   })();
 
+  // Rechnungen: Filter-Pillen und Suche (Tester Paul 2026-11-28: 25 Kunden, keine Suche)
+  (function () {
+    var box = document.querySelector("[data-rechnungs-filter]");
+    var table = document.querySelector("table.rechnungen");
+    if (!box || !table) return;
+    var suche = box.querySelector("[data-suche]");
+    var nichts = box.querySelector("[data-nichts]");
+    var filter = "alle";
+    function zeigen() {
+      var q = suche ? suche.value.trim().toLowerCase() : "";
+      var sichtbar = 0;
+      table.querySelectorAll("tbody tr").forEach(function (tr) {
+        var status = (tr.getAttribute("data-status") || "").split(" ");
+        var passt = filter === "alle" || status.indexOf(filter) >= 0;
+        if (passt && q) passt = tr.textContent.toLowerCase().indexOf(q) >= 0;
+        tr.hidden = !passt;
+        if (passt) sichtbar += 1;
+      });
+      if (nichts) nichts.hidden = sichtbar > 0;
+    }
+    box.querySelectorAll("[data-filter]").forEach(function (knopf) {
+      knopf.addEventListener("click", function () {
+        filter = knopf.getAttribute("data-filter");
+        box.querySelectorAll("[data-filter]").forEach(function (k) {
+          k.setAttribute("aria-pressed", k === knopf ? "true" : "false");
+        });
+        zeigen();
+      });
+    });
+    if (suche) suche.addEventListener("input", zeigen);
+  })();
+
   // Browsers skip autofocus inside the app's frame: put the cursor there by hand, unless an
   // error note already points at another field.
   (function () {
