@@ -15,7 +15,7 @@
   <div>
     {% set alte = karten | rejectattr("art", "equalto", "start") | list | length %}
     {% if alte %}
-    <p><strong>Willkommen bei Fritte!</strong> Dein Papierkram liegt schon als {{ alte }} {{ "Karte" if alte == 1 else "Karten" }} auf dem Tisch, dazu ein Glas Pfeffer im Regal.{% if geschenk %} {{ info_i("Für ältere Vorgänge, die nicht mehr auf den Tisch passen, gab es schon " ~ geschenk ~ " Salzkörner als Willkommensgeschenk.") }}{% endif %}</p>
+    <p><strong>Willkommen bei Fritte!</strong> {# Kai (Runde 2): Hier stand „3 Karten“, darunter „4 Karten warten“. Die Einzugskarte zählt mit. #}{% set start = karten | selectattr("art", "equalto", "start") | list | length %}Dein Papierkram liegt schon als {{ alte }} {{ "Karte" if alte == 1 else "Karten" }} auf dem Tisch{% if start %}, dazu {{ "Frittes Einzugskarte" if start == 1 else start ~ " Startkarten" }}{% endif %}, und ein Glas Pfeffer steht im Regal.{% if geschenk %} {{ info_i("Für ältere Vorgänge, die nicht mehr auf den Tisch passen, gab es schon " ~ geschenk ~ " Salzkörner als Willkommensgeschenk.") }}{% endif %}</p>
     {% else %}
     <p><strong>Willkommen bei Fritte!</strong> Sie hat dir ein Glas Pfeffer mitgebracht. {{ info_i("Er wirkt, sobald drei verschiedene Kartenarten auf dem Tisch liegen. Jede erledigte Rechnung, Ausgabe oder Zahlung wird zu einer Karte.") }}</p>
     {% endif %}

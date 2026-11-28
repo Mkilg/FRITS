@@ -10,6 +10,22 @@
         dz_accept=".vcf,.txt,.eml,.pdf,.jpg,.jpeg,.png,.heic", dz_send="Felder ausfüllen",
         dz_busy="Ich suche die Kontaktdaten heraus.", dz_text_label="Signatur oder Adresse einfügen" %}{% include "_dropzone.html" %}{% endwith %}
 {% endif %}
+{% if customer and rechnungen %}
+<section class="card" id="rechnungen">
+  <h2>Rechnungen an {{ customer.display_name }}</h2>
+  <p>{% if rechnungen_offen %}Offen: <strong>{{ rechnungen_offen | eur }}</strong>{% else %}Nichts offen.{% endif %} {{ rechnungen | length }} {{ "Rechnung" if rechnungen | length == 1 else "Rechnungen" }} insgesamt.</p>
+  <div class="table-wrap"><table class="table kunden-rechnungen">
+    <thead><tr><th>Nummer</th><th>Datum</th><th class="amount">Betrag</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for i in rechnungen[:12] %}
+    <tr><td>{% if i.pdf_path %}<a href="/invoices/{{ i.number }}/pdf" target="_blank">{{ i.number }}</a>{% else %}{{ i.number }}{% endif %}</td><td>{{ i.issue_date | de_date }}</td><td class="amount">{{ i.gross | eur }}</td>
+      <td>{% if i.status == "bezahlt" %}<span class="badge ok">bezahlt</span>{% elif i.status == "überfällig" %}<span class="badge late">überfällig</span>{% elif i.status in ("storniert", "storno", "erstattet") %}<span class="badge muted">{{ i.status }}</span>{% else %}<span class="badge todo">offen</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  {% if rechnungen | length > 12 %}<p><a href="/invoices">Alle Rechnungen ansehen</a></p>{% endif %}
+</section>
+{% endif %}
 {% if customer and (customer.gutschrift or credits) %}
 <section class="card" id="gutschriften">
   <h2>Gutschriften von {{ customer.display_name }} {{ info_i("Hier trägst du jede Gutschrift (Honorarabrechnung) ein, die dir dieser Kunde schickt. So zählt das Geld in der EÜR" ~ (" und in der Umsatzsteuer-Voranmeldung" if credit_rates else "") ~ ", obwohl du keine eigene Rechnung schreibst.") }}</h2>
@@ -57,7 +73,7 @@
   <input type="hidden" name="token" value="{{ token }}">
   <input type="hidden" name="id" value="{{ customer.id if customer else '' }}">
   <input type="hidden" name="back" value="{{ back_to or '' }}">
-  <label class="field">Name der Ansprechperson <input name="name" required value="{{ customer.name if customer else p.name or '' }}"></label>
+  <label class="field"><span>Name der Ansprechperson <span class="muted">(bei einer Firma freiwillig)</span></span> <input name="name" value="{{ customer.name if customer and customer.name != customer.company else ((p.name or '') if not customer else '') }}"></label>
   <label class="field"><span>Firma <span class="muted">(falls es eine gibt)</span></span> <input name="company" value="{{ customer.company or '' if customer else p.company or '' }}"></label>
   <label class="field">Adresse <textarea name="address" rows="3" placeholder="Straße Nr.&#10;PLZ Ort">{{ (customer.address or '').replace(', ', '\n') if customer else (p.address or '').replace(', ', '\n') }}</textarea></label>
   <label class="field">E-Mail <input name="email" type="email" value="{{ customer.email or '' if customer else p.email or '' }}"></label>
