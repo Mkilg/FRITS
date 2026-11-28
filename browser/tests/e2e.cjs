@@ -348,6 +348,8 @@ async function step(name, fn) {
     for (const width of GERAET ? [GERAET.viewport.width] : [1680, 1280, 1024, 820, 390]) {
       await step(`Fenster ${width} px: keine Querlage, Leiste passt`, async () => {
         const v = await openFrits(profile, { width, height: width < 500 ? 844 : 900 });
+        // The model line ("Schwärz-Modell lädt: 40 %") is there only while the model loads.
+        await v.page.waitForFunction(() => !document.getElementById("modell-status").textContent, null, { timeout: 120000 });
         const m = await v.page.evaluate(() => ({
           scroll: document.documentElement.scrollWidth - innerWidth,
           bar: document.getElementById("leiste").getBoundingClientRect().height,

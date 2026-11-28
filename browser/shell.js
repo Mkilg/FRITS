@@ -233,7 +233,10 @@ function modellStatus(m) {
     });
     return;
   }
-  if (m.status === "laedt") el.textContent = `Schwärz-Modell kommt einmalig von Hugging Face: ${Math.round(m.anteil * 100)} %`;
+  if (m.status === "laedt") {
+    el.innerHTML = `<span class="lang">Schwärz-Modell kommt einmalig von Hugging Face: </span><span class="kurz">Schwärz-Modell lädt: </span>${Math.round(m.anteil * 100)} %`;
+    el.title = "Das Schwärz-Modell kommt einmalig von Hugging Face und bleibt dann in diesem Browser.";
+  }
   else if (m.status === "bereit") el.textContent = "";
   else if (m.status === "fehler") el.innerHTML = '<span class="warnung">Schwärz-Modell fehlt</span> (KI aus, alles andere geht)';
 }
