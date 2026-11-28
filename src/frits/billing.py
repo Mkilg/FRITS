@@ -61,6 +61,9 @@ class NumberGap(EarlierNumberError):
     one, so Fritz may say "trotzdem nachtragen"; it also catches a typo."""
 
 
+NACHLASS = "Nachlass"
+
+
 @dataclass
 class Line:
     description: str
@@ -76,6 +79,8 @@ class Line:
     def net(self) -> Decimal | None:
         if self.unit_price is None:
             return None
+        if self.unit == NACHLASS:  # a deduction agreed in advance (§ 14 Abs. 4 Nr. 7 UStG)
+            return -money(abs(self.quantity * self.unit_price))
         return money(self.quantity * self.unit_price)
 
 
@@ -702,6 +707,8 @@ def blockers(draft: Draft, settings: Settings) -> list[str]:
     priced = [line.net for line in draft.lines if line.net is not None]
     if draft.lines and len(priced) == len(draft.lines) and not any(priced):
         problems.append("Die Rechnung ergibt 0,00 €. Bitte Menge und Preis eintragen.")
+    elif priced and sum(priced) <= 0:
+        problems.append("Der Nachlass ist so groß wie die Rechnung oder größer. Bitte prüfen.")
     return problems
 
 
@@ -1137,7 +1144,10 @@ def reviewed_line(
     if quantity == 0:
         raise BillingError(f"Die Menge bei „{description}“ darf nicht 0 sein.")
     if price is not None and price < 0:
-        raise BillingError(f"Der Preis bei „{description}“ darf nicht negativ sein.")
+        raise BillingError(
+            f"Der Preis bei „{description}“ darf nicht negativ sein. Für einen Rabatt wähl als "
+            "Einheit „Nachlass“ und trag den Betrag ohne Minus ein."
+        )
     return Line(
         description=description.strip(),
         date=(when or "").strip() or None,

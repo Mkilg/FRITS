@@ -6,7 +6,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Unit = Literal["Std", "Stk", "km", "pauschal"]
+Unit = Literal["Std", "Stk", "km", "pauschal", "Wort", "Normseite", "Zeile"]
 
 
 class Item(BaseModel):

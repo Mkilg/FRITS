@@ -1685,3 +1685,19 @@ def test_info_i_names_itself_after_its_place():
     assert 'aria-label="Mehr dazu"' in ohne and "data-name-auto" in ohne
     mit = str(info_i("Text", "Warum?"))
     assert 'aria-label="Warum?"' in mit and "data-name-auto" not in mit
+
+
+def test_units_for_translators_and_a_nachlass_line(client):
+    """Paul (Runde 2), Marie (28.11.): Wort, Normseite, Zeile as units, and a discount as its
+    own line "Nachlass", typed without a minus, which lowers the total."""
+    from frits import billing
+
+    nachlass = billing.Line("Rabatt 5 %", None, Decimal(1), "Nachlass", Decimal(50))
+    assert nachlass.net == Decimal("-50.00")
+    assert billing.Line("Übersetzung", None, Decimal(1000), "Wort", Decimal("0.13")).net == 130
+    page = post(client, "/drafts/new")
+    assert "<option>Normseite</option>" in page.text and "<option>Nachlass</option>" in page.text
+    with pytest.raises(billing.BillingError, match="Nachlass"):
+        billing.reviewed_line("Rabatt", None, Decimal(1), "Stk", Decimal(-5))
+    zu_viel = billing.Draft("k", "K", "Weg 1", [nachlass], [], [], "")
+    assert any("Nachlass ist so groß" in p for p in billing.blockers(zu_viel, billing.Settings()))

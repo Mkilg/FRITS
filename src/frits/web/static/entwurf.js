@@ -40,7 +40,9 @@
         if (!tr.classList.contains("blank")) cell.textContent = "";
         return;
       }
+      var unit = tr.querySelector('[name="unit"]');
       var line = cents(q * p);
+      if (unit && unit.value === "Nachlass") line = -Math.abs(line); // a deduction, typed without minus
       cell.textContent = eur(line);
       net += line;
       var sel = tr.querySelector('[name="vat"]');
