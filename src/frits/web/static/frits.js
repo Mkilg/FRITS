@@ -48,7 +48,9 @@
     no.addEventListener("click", function () { answer(false); });
     d.addEventListener("cancel", function () { answer(false); });
     d.showModal();
-    yes.focus();
+    // Nora (2026-11-28): Zweimal Enter vergab sonst die Rechnungsnummer. Der Fokus steht auf
+    // „Noch nicht“; wer wirklich will, tippt oder klickt den Knopf daneben.
+    no.focus();
   }
 
   document.addEventListener("submit", function (e) {
@@ -289,6 +291,15 @@
   document.addEventListener("click", function (e) {
     document.querySelectorAll("details.mehr[open]").forEach(function (d) {
       if (!d.contains(e.target)) d.removeAttribute("open");
+    });
+  });
+  // Escape closes it, and the focus goes back to "Mehr" (Nora 2026-11-28)
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll("details.mehr[open]").forEach(function (d) {
+      d.removeAttribute("open");
+      var s = d.querySelector("summary");
+      if (s) s.focus();
     });
   });
   // ...and opens towards the side where there is room, so it never sticks out of a narrow window.

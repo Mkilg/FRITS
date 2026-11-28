@@ -449,6 +449,9 @@ body[data-effekte="verspielt"] .flash.karte::before { display: inline-block; ani
 /* Keyboard focus: a gold ring around a thin ink line, visible on paper and on the dark quest table */
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinte); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+/* Nora (2026-11-28): Auf dem goldenen Hauptknopf war der goldene Ring fast unsichtbar (1,6:1),
+   und der Schatten des Knopfs überschrieb die Tinten-Linie. Hier ist der Ring Tinte. */
+button.primary:focus-visible, .button.primary:focus-visible { outline-color: var(--tinte); box-shadow: 0 2px 0 var(--ocker-dunkel), 0 0 0 5px var(--gold); }
 input.falsch:focus-visible, select.falsch:focus-visible, textarea.falsch:focus-visible { outline-color: var(--ketchup); box-shadow: 0 0 0 3px rgba(178, 70, 40, 0.18); }
 input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; vertical-align: -0.2rem; margin: 0 0.3rem 0 0;
   accent-color: var(--moos-dunkel); }
@@ -943,3 +946,9 @@ fieldset.vorsatz legend { margin-bottom: 0.4rem; }
 @media (pointer: coarse) {
   input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* Nora (2026-11-28): Mit der Tastatur waren es 10 bis 24 Tabs bis zum Inhalt */
+.zum-inhalt { position: absolute; left: 0.5rem; top: -4rem; z-index: 1000; padding: 0.5rem 1rem; border-radius: 999px;
+  background: var(--papier); color: var(--tinte); font-weight: 600; text-decoration: none; }
+.zum-inhalt:focus { top: 0.5rem; }
+main:focus { outline: none; }
