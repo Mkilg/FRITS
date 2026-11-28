@@ -226,6 +226,27 @@ async function step(name, fn) {
     });
     await s.ctx.close();
 
+    await step("Testversion-Hinweis, Datenschutz und Lizenzen sind da", async () => {
+      const v = await openFrits(profile);
+      const link = v.page.locator("#testversion-link");
+      assert.ok(await link.isVisible(), "the footer shows the Testversion hint");
+      await link.click();
+      const info = await v.page.locator("#info[open]").innerText();
+      assert.match(info, /privates Projekt von Marie Kilg/);
+      assert.match(info, /kein Projekt des BR, der ARD/);
+      assert.match(info, /keine Steuer-, Rechts- oder\s+Finanzberatung/);
+      await v.page.click("#info button");
+      const ds = await v.page.request.get(BASE + "datenschutz.html");
+      assert.equal(ds.status(), 200);
+      const dsText = await ds.text();
+      for (const w of ["GitHub Pages", "Hugging Face", "keine Cookies", "kein Projekt des BR"]) assert.ok(dsText.includes(w), w);
+      const liz = await v.page.request.get(BASE + "LIZENZEN.txt");
+      assert.equal(liz.status(), 200);
+      const lizText = await liz.text();
+      for (const w of ["Pyodide", "fpdf2", "tesseract.js", "@huggingface/transformers", "DejaVu"]) assert.ok(lizText.includes(w), w);
+      await v.ctx.close();
+    });
+
     for (const width of [1680, 1280, 1024, 820, 390]) {
       await step(`Fenster ${width} px: keine Querlage, Leiste passt`, async () => {
         const v = await openFrits(profile, { width, height: width < 500 ? 844 : 900 });
@@ -240,6 +261,7 @@ async function step(name, fn) {
         assert.ok(frameScroll <= 0, `app scrolls sideways by ${frameScroll}px`);
         assert.ok(m.bar < (width < 700 ? 140 : 60), `bar is ${m.bar}px high`);
         assert.ok(m.frame > m.inner * 0.75, "the app keeps most of the window");
+        assert.ok(await v.page.locator("#testversion-link").isVisible(), "Testversion hint visible");
         await shot(v.page, `05-fenster-${width}`);
         await v.ctx.close();
       });

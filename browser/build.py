@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import shutil
 import subprocess
@@ -105,7 +106,24 @@ VENDOR = {
     "ort/ort-wasm-simd-threaded.jsep.mjs": "onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs",
     "ort/ort-wasm-simd-threaded.jsep.wasm": "onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm",
 }
-SHELL_FILES = ["index.html", "shell.css", "shell.js", "sw.js", "py-worker.js", "helper-worker.js"]
+SHELL_FILES = [
+    "index.html",
+    "datenschutz.html",
+    "shell.css",
+    "shell.js",
+    "sw.js",
+    "py-worker.js",
+    "helper-worker.js",
+]
+# npm packages whose files end up in dist/vendor (see VENDOR): their licenses go into LIZENZEN.txt.
+JS_PACKAGES = [
+    "tesseract.js",
+    "tesseract.js-core",
+    "@tesseract.js-data/deu",
+    "@tesseract.js-data/eng",
+    "@huggingface/transformers",
+    "onnxruntime-web",
+]
 
 
 def run(cmd: list[str], **kw) -> None:
@@ -153,9 +171,39 @@ def pypi_wheels(dest: Path) -> None:
     versions = {**EXTRA_VERSIONS, **locked_versions()}
     specs = [f"{name}=={versions[name]}" for name in PYPI_PACKAGES]
     run(
-        ["uvx", "--from", "pip", "pip", "download", "--no-deps", "--only-binary=:all:", "-q",
-         "--python-version", "3.14", "-d", str(dest), *specs]
+        [
+            "uvx",
+            "--from",
+            "pip",
+            "pip",
+            "download",
+            "--no-deps",
+            "--only-binary=:all:",
+            "-q",
+            "--python-version",
+            "3.14",
+            "-d",
+            str(dest),
+            *specs,
+        ]
     )
+
+
+def write_licenses() -> None:
+    """LIZENZEN.txt (everything shipped in dist/ besides FRITS) and LICENSE.txt (FRITS itself)."""
+    spec = importlib.util.spec_from_file_location(
+        "lizenzen", ROOT / "tools/third_party_licenses.py"
+    )
+    lizenzen = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(lizenzen)
+    wheels = sorted(DIST.glob("pyodide/*.whl")) + sorted(DIST.glob("wheels/*.whl"))
+    work = CACHE / "lizenzen"
+    shutil.rmtree(work, ignore_errors=True)
+    fonts = [ROOT / "src/frits/assets/fonts/LICENSE-DejaVu.txt"]
+    text = lizenzen.browser_licenses(wheels, work, NODE, JS_PACKAGES, fonts)
+    shutil.rmtree(work, ignore_errors=True)
+    (DIST / "LIZENZEN.txt").write_text(text, encoding="utf-8")
+    shutil.copy2(ROOT / "LICENSE", DIST / "LICENSE.txt")
 
 
 def build(local_pyodide: Path | None) -> None:
@@ -184,6 +232,7 @@ def build(local_pyodide: Path | None) -> None:
     for name in SHELL_FILES:
         shutil.copy2(HERE / name, DIST / name)
     shutil.copy2(ROOT / "src/frits/web/static/fry.svg", DIST / "fry.svg")
+    write_licenses()
 
     wheel_names = sorted(p.name for p in wheels.glob("*.whl"))
     digest = hashlib.sha256()

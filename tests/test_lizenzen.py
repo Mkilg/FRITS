@@ -48,3 +48,37 @@ def test_lists_every_library_once_with_its_license_text(tmp_path):
     assert "- tesseract 5.5.1: Apache-2.0" in text and "Apache text" in text
     assert "- frits " not in text  # FRITS itself is MIT, see LICENSE
     assert "Python Software Foundation" in text
+
+
+def test_browser_version_lists_wheels_js_and_fonts(tmp_path):
+    import zipfile
+
+    wheel = tmp_path / "fpdf2-2.9.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as z:
+        z.writestr("fpdf/__init__.py", "")
+        z.writestr(
+            "fpdf2-2.9.0.dist-info/METADATA",
+            "Metadata-Version: 2.4\nName: fpdf2\nVersion: 2.9.0\nLicense-Expression: LGPL-3.0-only\n",
+        )
+        z.writestr("fpdf2-2.9.0.dist-info/licenses/LICENSE", "LGPL text")
+    node = tmp_path / "node_modules"
+    (node / "@huggingface" / "transformers").mkdir(parents=True)
+    (node / "@huggingface" / "transformers" / "package.json").write_text(
+        json.dumps(
+            {"name": "@huggingface/transformers", "version": "4.3.2", "license": "Apache-2.0"}
+        )
+    )
+    (node / "@huggingface" / "transformers" / "LICENSE").write_text("Apache text")
+    font = tmp_path / "LICENSE-DejaVu.txt"
+    font.write_text("Bitstream Vera text")
+
+    text = lizenzen.browser_licenses(
+        [wheel], tmp_path / "work", node, ["@huggingface/transformers"], [font]
+    )
+
+    assert "FRITS im Browser" in text and "Pyodide" in text and "MPL-2.0" in text
+    assert "- fpdf2 2.9.0: LGPL-3.0-only" in text and "LGPL text" in text
+    assert "- @huggingface/transformers 4.3.2: Apache-2.0" in text and "Apache text" in text
+    assert "Bitstream Vera text" in text
+    assert "Tesseract-Sprachdaten (deu, eng)" in text
+    assert "Python Software Foundation License (PSF-2.0), siehe" not in text  # that's the Mac note

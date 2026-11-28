@@ -107,7 +107,7 @@ function speicherStatus(ok) {
 
 function modellStatus(m) {
   const el = $("modell-status");
-  if (m.status === "laedt") el.textContent = `Schwärz-Modell wird geladen: ${Math.round(m.anteil * 100)} %`;
+  if (m.status === "laedt") el.textContent = `Schwärz-Modell kommt einmalig von Hugging Face: ${Math.round(m.anteil * 100)} %`;
   else if (m.status === "bereit") el.textContent = "";
   else if (m.status === "fehler") el.innerHTML = '<span class="warnung">Schwärz-Modell fehlt</span> (KI aus, alles andere geht)';
 }
@@ -193,6 +193,7 @@ function knoepfe() {
     if (file) einspielen(file).catch((err) => meldung("Einspielen fehlgeschlagen", err.message));
   });
   $("info-knopf").addEventListener("click", () => $("info").showModal());
+  $("testversion-link").addEventListener("click", (e) => { e.preventDefault(); $("info").showModal(); });
   // Write everything to the browser's storage before the tab goes away.
   addEventListener("pagehide", () => pyWorker?.postMessage({ type: "speichern" }));
   document.addEventListener("visibilitychange", () => {

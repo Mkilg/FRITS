@@ -16,6 +16,9 @@
   <div class="balken" aria-hidden="true"><div id="laden-balken"></div></div>
   <p class="klein">Beim ersten Mal lädt dein Browser etwa 35 MB. Danach muss nichts mehr geladen werden, FRITS startet
     dann auch ohne Internet. Deine Daten bleiben in diesem Browser auf diesem Gerät.</p>
+  <p class="testversion"><b>Testversion.</b> FRITS ist ein experimentelles, privates Projekt von Marie Kilg,
+    kein Produkt und keine Steuer-, Rechts- oder Finanzberatung. Prüf alle Zahlen selbst.</p>
+  <p class="klein"><a href="datenschutz.html">Datenschutz</a> · <a href="LIZENZEN.txt">Lizenzen</a></p>
 </main>
 
 <iframe id="app" title="FRITS" hidden></iframe>
@@ -24,6 +27,7 @@
   <span class="ort" title="Deine Rechnungen, Kunden und Belege liegen nur in diesem Browser auf diesem Gerät.">
     <span aria-hidden="true">🔒</span> Im Browser · <span id="speicher-status">gespeichert</span>
   </span>
+  <span class="testversion-kurz" title="Ein experimentelles, privates Projekt. Keine Steuer-, Rechts- oder Finanzberatung: Prüf alle Zahlen selbst."><a href="#" id="testversion-link">Testversion<span class="tv-lang"> · keine Steuerberatung</span></a></span>
   <span id="modell-status" class="modell"></span>
   <span class="knoepfe">
     <button type="button" id="sichern">Sicherung <span class="lang">herunterladen</span><span class="kurz">laden</span></button>
@@ -36,6 +40,9 @@
   <h2>FRITS im Browser</h2>
   <p>Das ist dasselbe FRITS wie die Mac-App, nur ohne Installation. Es läuft komplett in diesem
     Browser-Tab. Es gibt keinen FRITS-Server: niemand außer dir sieht deine Daten.</p>
+  <p class="testversion"><b>Testversion.</b> Ein experimentelles, privates Projekt von Marie Kilg, kein
+    Produkt und kein Projekt des BR, der ARD oder eines ihrer Sender. FRITS ist keine Steuer-, Rechts- oder
+    Finanzberatung. Prüf alle Zahlen, bevor du sie ans Finanzamt schickst.</p>
   <ul>
     <li><b>Wo liegen meine Daten?</b> Im Speicher dieses Browsers auf diesem Gerät. Ein anderer
       Browser oder ein anderes Gerät sieht sie nicht.</li>
@@ -43,10 +50,13 @@
       Lade regelmäßig eine Sicherung herunter (unten links), zum Beispiel jeden Freitag.</li>
     <li><b>Was geht ins Internet?</b> Nur der schon geschwärzte Text an die KI, die du gewählt
       hast, mit deinem eigenen Schlüssel. Einmalig lädt dein Browser das Schwärz-Modell
-      (ca. 180 MB) von Hugging Face; dabei wird kein Text von dir übertragen.</li>
+      (ca. 180 MB) von Hugging Face (USA), wenn FRITS zum ersten Mal schwärzt. Dabei sieht
+      Hugging Face deine IP-Adresse, aber keinen Text von dir.</li>
     <li><b>Was fehlt?</b> Der Eingangsordner auf dem Mac und „In Mail öffnen“. Dateien ziehst du
       einfach ins Fenster oder fügst Text ein.</li>
   </ul>
+  <p class="klein"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> ·
+    <a href="LIZENZEN.txt" target="_blank" rel="noopener">Lizenzen der mitgelieferten Programme</a></p>
   <form method="dialog"><button>Alles klar</button></form>
 </dialog>
 

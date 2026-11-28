@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import zipfile
 from email.parser import Parser
 from pathlib import Path
 
@@ -143,19 +144,122 @@ def conda_packages(envs: list[Path], pkgs: Path | None) -> list[dict]:
     return sorted(found.values(), key=lambda p: p["name"].lower())
 
 
-def render(python: list[dict], conda: list[dict], with_python_note: bool = True) -> str:
-    parts = [HEADER]
-    if with_python_note:
-        parts += [LINE, PYTHON_NOTE]
+BROWSER_HEADER = """\
+FRITS im Browser: Lizenzen der mitgelieferten Programme und Bibliotheken
+(Third-party licenses of the programs and libraries shipped with FRITS in the browser)
+
+FRITS selbst steht unter der MIT-Lizenz (siehe LICENSE im Quellcode:
+https://github.com/Mkilg/FRITS). Die Browser-Version bringt außerdem die
+folgenden Programme und Bibliotheken anderer Leute mit. Sie alle sind freie
+Software; hier stehen ihre Namen, Versionen, Lizenzen und Lizenztexte.
+
+Bibliotheken unter LGPL (zum Beispiel fpdf2) liegen als eigene, austauschbare
+Dateien (Wheels) im Ordner wheels/ bzw. pyodide/ dieser Webseite. Ihren
+Quellcode gibt es auf https://pypi.org bzw. den unten genannten Seiten.
+
+Das Schwärz-Modell (Xenova/bert-base-multilingual-cased-ner-hrl) ist nicht
+Teil dieser Seite: Dein Browser lädt es bei Bedarf von Hugging Face. Seine
+Lizenz steht auf https://huggingface.co/Xenova/bert-base-multilingual-cased-ner-hrl
+"""
+
+PYODIDE_NOTE = """\
+Pyodide (Python im Browser) mit CPython und seinen Bibliotheken
+---------------------------------------------------------------
+Lizenz: MPL-2.0, https://github.com/pyodide/pyodide/blob/main/LICENSE
+Darin enthalten ist CPython (PSF-2.0, https://docs.python.org/3/license.html)
+und weitere Bibliotheken; die Python-Pakete aus Pyodide stehen unten einzeln.
+"""
+
+
+def wheel_metadata(wheels: list[Path], dest: Path) -> Path:
+    """Unpack only the *.dist-info folders of the given wheels into dest (a fake site-packages)."""
+    dest.mkdir(parents=True, exist_ok=True)
+    for wheel in wheels:
+        with zipfile.ZipFile(wheel) as z:
+            for name in z.namelist():
+                top = name.split("/", 1)[0]
+                if top.endswith(".dist-info") and not name.endswith("/"):
+                    z.extract(name, dest)
+    return dest
+
+
+def js_packages(node_modules: Path, names: list[str]) -> list[dict]:
+    """npm packages by name, with the license from package.json and their license files."""
+    found = []
+    for name in names:
+        folder = node_modules / name
+        meta = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+        license_ = meta.get("license")
+        if isinstance(license_, dict):
+            license_ = license_.get("type")
+        repo = meta.get("repository")
+        home = meta.get("homepage") or (repo.get("url") if isinstance(repo, dict) else repo) or ""
+        files = sorted(
+            p for p in folder.iterdir() if p.is_file() and p.name.upper().startswith(LICENSE_NAMES)
+        )
+        found.append(
+            {
+                "name": meta.get("name", name),
+                "version": meta.get("version", "?"),
+                "license": license_ or "siehe Lizenztext",
+                "home": home,
+                "texts": [(p.name, _read(p)) for p in files],
+            }
+        )
+    return sorted(found, key=lambda p: p["name"].lower())
+
+
+def browser_licenses(
+    wheels: list[Path], work: Path, node_modules: Path, js_names: list[str], fonts: list[Path]
+) -> str:
+    """The LIZENZEN.txt of the browser version (browser/build.py writes it into dist/)."""
+    python = python_packages([wheel_metadata(wheels, work)])
+    fonts_ = (
+        [
+            {
+                "name": "Schrift DejaVu",
+                "version": "",
+                "license": "Bitstream Vera / DejaVu (frei)",
+                "home": "https://dejavu-fonts.github.io",
+                "texts": [(p.name, _read(p)) for p in fonts],
+            }
+        ]
+        if fonts
+        else []
+    )
+    return render(
+        python,
+        [],
+        header=BROWSER_HEADER,
+        notes=[PYODIDE_NOTE, TESSDATA_NOTE.replace(", osd)", ")").replace("-----", "", 1)],
+        extra=[
+            ("JavaScript: Texterkennung und Schwärz-Modell", js_packages(node_modules, js_names)),
+            ("Schriften", fonts_),
+        ],
+    )
+
+
+def render(
+    python: list[dict],
+    conda: list[dict],
+    with_python_note: bool = True,
+    header: str = HEADER,
+    notes: list[str] | None = None,
+    extra: list[tuple[str, list[dict]]] = (),
+) -> str:
+    parts = [header]
+    for note in [PYTHON_NOTE] if notes is None and with_python_note else notes or []:
+        parts += [LINE, note]
     sections = [("Python-Bibliotheken", python)]
     if conda:
         sections.append(("Texterkennung: Tesseract und seine Bibliotheken (conda-forge)", conda))
+    sections += [(title, packages) for title, packages in extra if packages]
     for title, packages in sections:
         parts += [LINE, title.upper(), LINE, ""]
-        parts += [f"- {p['name']} {p['version']}: {p['license']}" for p in packages]
+        parts += [f"- {p['name']} {p['version']}".rstrip() + f": {p['license']}" for p in packages]
         parts.append("")
         for p in packages:
-            parts += [LINE, f"{p['name']} {p['version']}", f"Lizenz: {p['license']}"]
+            parts += [LINE, f"{p['name']} {p['version']}".strip(), f"Lizenz: {p['license']}"]
             if p["home"]:
                 parts.append(f"Quelle: {p['home']}")
             for file_name, text in p["texts"]:
