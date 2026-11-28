@@ -31,9 +31,9 @@ def header_nav(page: str) -> list[str]:
     return re.findall(r'<a href="([^"]+)"', row)
 
 
-def test_menu_has_five_places_and_a_chat_button(client):
+def test_menu_has_five_places_fritte_and_a_chat_button(client):
     page = client.get("/").text
-    assert header_nav(page) == ["/", "/invoices", "/expenses", "/customers", "/steuer"]
+    assert header_nav(page) == ["/", "/invoices", "/expenses", "/customers", "/steuer", "/fritte"]
     assert 'class="button frag" href="/chat"' in page
     header = page[page.index('<header class="top">') : page.index("</header>")]
     assert 'href="/notfall"' not in page and 'href="/drafts"' not in header
@@ -167,13 +167,39 @@ def test_heute_shows_the_quest_step_when_the_desk_is_clear(client):
     assert client.get("/").status_code == 200
 
 
-def test_fritte_is_under_mehr_on_the_desktop_too(client):
+def test_fritte_has_her_own_place_in_the_row(client):
+    """Marie (28.11.): Fritte in die Hauptleiste. On the phone she takes the fourth tab and
+    Ausgaben move to the top of "Mehr" (five tabs at most)."""
     page = client.get("/").text
     header = page[page.index('<header class="top">') : page.index("</header>")]
-    mehr = header[header.index('<details class="mehr">') :]
-    assert 'href="/fritte"' in mehr
+    zeile = header[: header.index('<details class="mehr">')]
+    assert 'href="/fritte"' in zeile
+    assert 'href="/fritte"' not in header[header.index('<details class="mehr">') :]
     tabs = page[page.index('<nav class="tabs"') :]
-    assert tabs.count('href="/fritte"') == 1  # not twice on the phone
+    leiste, mehr = (
+        tabs[: tabs.index('<details class="mehr">')],
+        tabs[tabs.index('<details class="mehr">') :],
+    )
+    assert leiste.count('href="/fritte"') == 1 and 'href="/expenses"' not in leiste
+    assert mehr.index('href="/expenses"') < mehr.index('href="/customers"')
+    # in the shop or the collection, Fritte's place is lit up; on the EÜR, Ausgaben under Mehr
+    laden = client.get("/fritte/laden").text
+    assert '<a href="/fritte" aria-current="page">Fritte</a>' in laden
+    assert 'class="reiter"' not in laden  # Fritte has her own tabs, never Ausgaben | EÜR
+    euer = client.get("/euer").text
+    tabs = euer[euer.index('<nav class="tabs"') :]
+    assert '<a href="/expenses" aria-current="page">Ausgaben</a>' in tabs
+
+
+def test_without_fritte_ausgaben_stay_in_the_phone_bar(client, ws):  # noqa: F811
+    from frits.settings import Settings
+
+    current = Settings.load(ws.settings_file)
+    Settings(**{**current.__dict__, "haustier": False}).save(ws.settings_file)
+    page = client.get("/").text
+    assert 'href="/fritte"' not in page[: page.index("</header>")]
+    tabs = page[page.index('<nav class="tabs"') :]
+    assert 'href="/expenses"' in tabs[: tabs.index('<details class="mehr">')]
 
 
 def test_kassenbuch_shows_the_currency_move_as_one_row(tmp_path):

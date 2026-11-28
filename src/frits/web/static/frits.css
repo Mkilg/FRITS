@@ -97,13 +97,14 @@ nav summary[aria-current="page"] { background: var(--fry); }
 .mehr-liste a { border-radius: 6px; }
 .mehr-liste.nach-rechts { right: auto; left: 0; }
 /* Bell without words until the window is wide enough for menu, music and sound in one row.
-   With five places the menu fits in one row down to 1181px; below it gets its own row. */
+   With six places (Fritte joined on 28.11.) the menu fits in one row down to 1301px, music and
+   sound on; below it gets its own row. */
 @media (max-width: 1500px) { .top-actions .breit { display: none; } }
 nav a:hover { background: var(--creme); }
 nav a[aria-current="page"] { background: var(--fry); }
 .top-actions { display: flex; gap: 0.4rem; align-items: center; flex: 0 0 auto; }
 .top-actions button { white-space: nowrap; }
-@media (max-width: 1180px) {
+@media (max-width: 1300px) {
   .top { flex-wrap: wrap; gap: 0.3rem 1rem; padding: 0.5rem 1rem; }
   .top-actions { margin-left: auto; }
   nav { order: 3; flex-basis: 100%; }

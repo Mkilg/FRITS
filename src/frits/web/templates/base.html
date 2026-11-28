@@ -11,8 +11,9 @@
 </head>
 <body data-effekte="{{ settings.effects }}"{% if sounds %} data-frits-sound="on" data-frits-sound-base="{{ sounds }}"{% endif %}>
 <a class="zum-inhalt" href="#inhalt">Zum Inhalt springen</a>
-{% set nav_orte = [("/", "Heute"), ("/invoices", "Rechnungen"), ("/expenses", "Ausgaben"), ("/customers", "Kunden"), ("/steuer", "Steuer-Quest")] %}
-{% set nav_gruppen = {"/invoices": ["/invoices", "/drafts", "/quotes"], "/expenses": ["/expenses", "/receipts", "/euer", "/ustva"]} %}
+{# Marie (28.11.): Fritte gets her own place in the row, people looked for her under "Mehr" (Leonie, Kai) #}
+{% set nav_orte = [("/", "Heute"), ("/invoices", "Rechnungen"), ("/expenses", "Ausgaben"), ("/customers", "Kunden"), ("/steuer", "Steuer-Quest")] + ([("/fritte", "Fritte")] if settings.haustier else []) %}
+{% set nav_gruppen = {"/invoices": ["/invoices", "/drafts", "/quotes"], "/expenses": ["/expenses", "/receipts", "/euer", "/ustva"], "/fritte": ["/fritte", "/sammlung"]} %}
 {% set ns_ort = namespace(ort="") %}
 {% for href, label in nav_orte %}{% for pre in nav_gruppen.get(href, [href]) %}{% if nav == href or (href != "/" and nav.startswith(pre)) %}{% set ns_ort.ort = href %}{% endif %}{% endfor %}{% endfor %}
 {% set nav_ort = ns_ort.ort %}
@@ -31,8 +32,6 @@
      belong to a place light it up: Entwürfe and Angebote live under Rechnungen, EÜR and
      Umsatzsteuer under Ausgaben, and show up there as tabs. Everything rare sits behind "Mehr". #}
   {% set more = [("/settings", "Einstellungen"), ("/sicherung", "Datensicherung"), ("/lernen", "So funktionieren KI-Agenten"), ("/setup/welcome", "Einführung wiederholen"), ("/ueber", "Über FRITS")] %}
-  {# Fritte has no place of her own in the row (Heute is for work), but she is one click away under Mehr #}
-  {% set more = ([("/fritte", "Fritte")] if settings.haustier else []) + more %}
   {% set ns = namespace(here=false) %}
   {% for href, label in more %}{% if nav.startswith(href) %}{% set ns.here = true %}{% endif %}{% endfor %}
   <nav>
@@ -78,7 +77,7 @@
   {% endblock %}
   {# Target of the "Ansehen und selbst eintragen" button on the inbox note without AI #}
   <form id="inbox-selbst" method="post" action="/inbox/selbst" hidden><input type="hidden" name="token" value="{{ token }}"></form>
-  {% if nav_ort in nav_gruppen and nav in nav_gruppen[nav_ort] %}{% include "_reiter.html" %}{% endif %}
+  {% if nav_ort in ("/invoices", "/expenses") and nav in nav_gruppen[nav_ort] %}{% include "_reiter.html" %}{% endif %}
   {% block content %}{% endblock %}
 </main>
 <footer class="bottom">
@@ -88,8 +87,16 @@
   {% else %}KI: {{ providers.get(settings.provider, settings.provider) }}. Namen, Adressen und Kontonummern werden vorher auf diesem Computer geschwärzt.{% endif %}
 </footer>
 {% if not (nav.startswith("/setup") and not settings.setup_done) %}
-{# Phones: four everyday places as a tab bar at the bottom, the rest behind "Mehr" #}
+{# Phones: four places as a tab bar at the bottom, the rest behind "Mehr". Five tabs is the most a
+   phone bar holds well (Material 3: 3 to 5, Apple HIG: about 5); the list behind "Mehr" may be long.
+   With Fritte on (Marie, 28.11.), she takes the fourth tab and Ausgaben move to the top of "Mehr". #}
+{% if settings.haustier %}
+{% set tabs = [("/", "Heute", "symbol-eingang"), ("/invoices", "Rechnungen", "symbol-rechnungen"), ("/fritte", "Fritte", "fritte-willkommen"), ("/steuer", "Quest", "symbol-steuer")] %}
+{% set tab_mehr = [("/expenses", "Ausgaben"), ("/customers", "Kunden"), ("/chat", "Frag FRITS")] %}
+{% else %}
 {% set tabs = [("/", "Heute", "symbol-eingang"), ("/invoices", "Rechnungen", "symbol-rechnungen"), ("/expenses", "Ausgaben", "symbol-ausgaben"), ("/steuer", "Quest", "symbol-steuer")] %}
+{% set tab_mehr = [("/customers", "Kunden"), ("/chat", "Frag FRITS")] %}
+{% endif %}
 <nav class="tabs" aria-label="Schnellwahl">
   {% for href, label, bild in tabs %}
   <a href="{{ href }}" {% if nav_ort == href %}aria-current="page"{% endif %}>
@@ -98,8 +105,8 @@
   <details class="mehr">
     <summary><span class="punkte" aria-hidden="true"></span><span>Mehr</span></summary>
     <div class="mehr-liste">
-      {% for href, label in [("/customers", "Kunden"), ("/chat", "Frag FRITS")] + more %}
-      <a href="{{ href }}" {% if nav.startswith(href) %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% for href, label in tab_mehr + more %}
+      <a href="{{ href }}" {% if nav.startswith(href) or nav_ort == href %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
     </div>
   </details>
