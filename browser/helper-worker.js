@@ -37,8 +37,8 @@ async function ladeModell() {
       // badly under the isolation headers, and on an iPhone every thread costs memory too.
       if (geraet.safari || geraet.handy) env.backends.onnx.wasm.numThreads = 1;
       env.backends.onnx.wasm.wasmPaths = {
-        mjs: base + "vendor/ort/ort-wasm-simd-threaded.jsep.mjs",
-        wasm: base + "vendor/ort/ort-wasm-simd-threaded.jsep.wasm",
+        mjs: base + "vendor/ort/ort-wasm-simd-threaded.mjs",
+        wasm: base + "vendor/ort/ort-wasm-simd-threaded.wasm",
       };
       const geladen = {};
       const p = await pipeline("token-classification", MODELL, {

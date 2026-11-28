@@ -47,6 +47,8 @@ def install_shims(services=None) -> None:
     sys.modules["pytesseract"] = _pytesseract_module()
     sys.modules.setdefault("pi_heif", _no_heic_module())
     _claude_from_the_browser()
+    _plain_requests()
+    _plain_sleep()
 
 
 def _no_heic_module() -> types.ModuleType:
@@ -80,6 +82,38 @@ def _claude_from_the_browser() -> None:
         original(self, *args, default_headers=headers, **kwargs)
 
     anthropic.Anthropic.__init__ = init
+
+
+def _plain_requests() -> None:
+    """AI calls go out as a plain synchronous XMLHttpRequest, which every browser allows in a
+    worker. The newer way (JSPI, "suspend Python until the promise resolves") crashed Pyodide
+    for good when the page said it was Safari ("SuspendError: trying to suspend JS frames"):
+    the KI-Verbindungstest on an iPhone killed FRITS until the next reload."""
+    try:
+        import httpx2_jsfetch
+    except ImportError:
+        return
+    httpx2_jsfetch.can_run_sync = lambda: False
+
+
+def _plain_sleep() -> None:
+    """time.sleep (the AI clients wait between retries) blocks the worker with Atomics.wait.
+    Pyodide's own sleep may suspend via JSPI, which crashes it for good when the page says it is
+    Safari ("SuspendError: trying to suspend JS frames")."""
+    import time
+
+    try:
+        import js
+
+        flag = js.Int32Array.new(js.SharedArrayBuffer.new(4))
+    except Exception:  # no shared memory: keep Pyodide's sleep
+        return
+
+    def sleep(seconds: float) -> None:
+        if seconds > 0:
+            js.Atomics.wait(flag, 0, 0, float(seconds) * 1000)
+
+    time.sleep = sleep
 
 
 def _no_threads() -> None:

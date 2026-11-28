@@ -1,6 +1,7 @@
 name: Browser-Version
 
-# Builds FRITS for the browser (browser/build.py), tests it in a real Chromium and, on main,
+# Builds FRITS for the browser (browser/build.py), tests it in a real Chromium (with the real
+# redaction model) and in WebKit (Safari's engine, Mac and iPhone) and, on main,
 # publishes it on GitHub Pages. The page is only the program: every user's data stays in their
 # own browser. Needs once: Settings > Pages > Source: "GitHub Actions".
 on:
@@ -49,7 +50,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-          node tests/e2e.cjs
+          FRITS_E2E_ECHTES_MODELL=1 node tests/e2e.cjs
           NODE_PATH="$PWD/node_modules" node ../minipaket/tests/e2e.cjs dist/mini
         working-directory: browser
         env:
@@ -107,6 +108,8 @@ jobs:
         working-directory: browser
         env:
           FRITS_E2E_BROWSER: webkit
+          # Linux: with the real redaction model from Hugging Face; Mac: with the iPhone photo.
+          FRITS_E2E_ECHTES_MODELL: ${{ runner.os == 'Linux' && '1' || '' }}
           FRITS_E2E_SHOTS: ${{ runner.temp }}/bilder/mac
       - name: Test in WebKit als iPhone
         run: node tests/e2e.cjs
@@ -132,7 +135,7 @@ jobs:
 
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, webkit]
     runs-on: ubuntu-latest
     permissions:
       pages: write

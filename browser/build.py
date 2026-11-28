@@ -17,6 +17,7 @@ import argparse
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -103,8 +104,12 @@ VENDOR = {
     "tesseract/lang/deu.traineddata.gz": "@tesseract.js-data/deu/4.0.0/deu.traineddata.gz",
     "tesseract/lang/eng.traineddata.gz": "@tesseract.js-data/eng/4.0.0/eng.traineddata.gz",
     "transformers/transformers.web.min.js": "@huggingface/transformers/dist/transformers.web.min.js",
-    "ort/ort-wasm-simd-threaded.jsep.mjs": "onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.mjs",
-    "ort/ort-wasm-simd-threaded.jsep.wasm": "onnxruntime-web/dist/ort-wasm-simd-threaded.jsep.wasm",
+    # ONNX Runtime for the model, plain WebAssembly (no WebGPU): half the size of the "jsep" build,
+    # which matters on an iPhone. transformers.web.min.js expects it as a package; see
+    # link_onnxruntime() for how it finds this file.
+    "ort/ort.wasm.min.mjs": "onnxruntime-web/dist/ort.wasm.min.mjs",
+    "ort/ort-wasm-simd-threaded.mjs": "onnxruntime-web/dist/ort-wasm-simd-threaded.mjs",
+    "ort/ort-wasm-simd-threaded.wasm": "onnxruntime-web/dist/ort-wasm-simd-threaded.wasm",
 }
 SHELL_FILES = [
     "index.html",
@@ -129,6 +134,30 @@ JS_PACKAGES = [
     "@huggingface/transformers",
     "onnxruntime-web",
 ]
+
+
+# A browser can't load `import … from "onnxruntime-web/webgpu"`: names like that only work with a
+# bundler. Without this, the redaction model never loaded in the browser (and FRITS, correctly,
+# sent nothing to an AI).
+ORT_IMPORTS = ('"onnxruntime-web/webgpu"', '"onnxruntime-common"')  # both: the same runtime
+BARE_IMPORT = re.compile(r'(?:\bfrom|\bimport)\s*\(?\s*"(?![./]|data:|blob:|https?:|\$\{)([^"]+)"')
+
+
+def link_onnxruntime(transformers_js: Path) -> None:
+    """Point transformers.js at the ONNX Runtime file next to it, and check nothing else is missing."""
+    text = transformers_js.read_text(encoding="utf-8")
+    for name in ORT_IMPORTS:
+        if name not in text:
+            raise SystemExit(
+                f"{transformers_js.name}: no import of {name} any more, update build.py"
+            )
+        text = text.replace(name, '"../ort/ort.wasm.min.mjs"')
+    left = sorted(set(BARE_IMPORT.findall(text)))
+    if left:
+        raise SystemExit(
+            f"{transformers_js.name} still imports packages a browser can't find: {left}"
+        )
+    transformers_js.write_text(text, encoding="utf-8")
 
 
 def run(cmd: list[str], **kw) -> None:
@@ -232,6 +261,8 @@ def build(local_pyodide: Path | None) -> None:
         out = DIST / "vendor" / target
         out.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(NODE / source, out)
+
+    link_onnxruntime(DIST / "vendor" / "transformers" / "transformers.web.min.js")
 
     shutil.copytree(ROOT / "src/frits/web/static", DIST / "static")
     for name in SHELL_FILES:

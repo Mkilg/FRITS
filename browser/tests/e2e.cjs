@@ -17,6 +17,7 @@ const GERAET = process.env.FRITS_E2E_GERAET ? playwright.devices[process.env.FRI
 if (process.env.FRITS_E2E_GERAET && !GERAET) throw new Error("unknown device " + process.env.FRITS_E2E_GERAET);
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
@@ -26,6 +27,10 @@ const BROWSER = path.dirname(HERE);
 const PORT = Number(process.env.FRITS_E2E_PORT || 8811);
 const BASE = `http://localhost:${PORT}/FRITS/`;
 const SHOTS = process.env.FRITS_E2E_SHOTS;
+// With FRITS_E2E_ECHTES_MODELL=1 the real redaction model comes from Hugging Face (about 180 MB,
+// needs internet), instead of the small word list. That checks the model really loads.
+const ECHT = Boolean(process.env.FRITS_E2E_ECHTES_MODELL);
+const NAV_MS = ECHT ? 600000 : 120000;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "frits-e2e-"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
@@ -49,9 +54,19 @@ async function findeNamenEcht(text) {`;
   return dir;
 }
 
-function startServer() {
-  const server = spawn("python3", [path.join(BROWSER, "serve.py"), "--port", String(PORT), "--prefix", "/FRITS", "--overlay", overlay()], { stdio: "ignore" });
-  return new Promise((resolve) => setTimeout(() => resolve(server), 800));
+async function startServer() {
+  const args = [path.join(BROWSER, "serve.py"), "--port", String(PORT), "--prefix", "/FRITS"];
+  if (!ECHT) args.push("--overlay", overlay());
+  const server = spawn("python3", args, { stdio: "ignore" });
+  // Wait until it answers (Python starts slowly on some machines).
+  for (let i = 0; i < 150; i++) {
+    const da = await new Promise((resolve) => {
+      http.get(BASE + "manifest.json", (res) => { res.resume(); resolve(res.statusCode === 200); }).on("error", () => resolve(false));
+    });
+    if (da) return server;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("the test web server did not start");
 }
 
 async function shot(page, name) {
@@ -66,6 +81,7 @@ function optionen(viewport) {
 async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash = "") {
   const ctx = await browserType.launchPersistentContext(profile, optionen(viewport));
   const page = ctx.pages()[0] || (await ctx.newPage());
+  letzteSeite = page;
   page.on("dialog", (d) => d.accept());
   if (process.env.FRITS_E2E_DEBUG) {
     page.on("console", (m) => console.log("   [page]", m.text().slice(0, 200)));
@@ -80,13 +96,15 @@ async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash 
   await frame().waitForLoadState();
   const f = () => frame();
   const nav = async (action) => {
-    await Promise.all([f().waitForNavigation({ timeout: 120000 }), action()]);
+    if (process.env.FRITS_E2E_SPUR) console.log("    nav von", f().url());
+    await Promise.all([f().waitForNavigation({ timeout: NAV_MS }), action()]);
   };
   const go = (p) => nav(() => page.evaluate((u) => { document.getElementById("app").src = u; }, "/FRITS/app" + p));
   return { ctx, page, f, nav, go, startMs };
 }
 
 const steps = [];
+let letzteSeite = null; // for a picture when something fails
 async function step(name, fn) {
   const t = Date.now();
   await fn();
@@ -153,8 +171,18 @@ async function step(name, fn) {
       await click("button[value=next]");
       await f().check("input[value=kleinunternehmer]");
       await click("button[value=next]");
+      if (ECHT) {
+        // Names the word list doesn't know: only the real model finds them.
+        await f().fill("textarea[name=text]", "Gestern rief Jonas Albrecht von der Bäckerei Sonnenschein aus Bielefeld an.\n" +
+          await f().inputValue("textarea[name=text]"));
+      }
       await click("button[value=redact]");
       const ki = await f().locator("main").innerText();
+      if (ECHT) {
+        const gesehen = await f().locator("pre.redacted").last().innerText();
+        console.log("    Das sieht die KI:", gesehen.split("\n")[0]);
+        assert.doesNotMatch(gesehen, /Albrecht|Bielefeld/, "the real model finds the names");
+      }
       assert.match(ki, /\[IBAN_1\]/);
       assert.match(ki, /\[EMAIL_1\]/);
       await shot(page, "03-schwaerzen");
@@ -162,7 +190,7 @@ async function step(name, fn) {
       await click("button[value=next]");
       await click("button[value=next]");
       assert.ok(f().url().endsWith("/FRITS/app/"), f().url());
-      if (ENGINE === "webkit") {
+      if (ENGINE === "webkit" || /iPhone|iPad/.test(GERAET?.userAgent || "")) {
         // Safari: once, on the start page, the card about the 7-day rule.
         await page.waitForSelector("#safari[open]", { timeout: 10000 });
         const karte = await page.locator("#safari").innerText();
@@ -287,7 +315,7 @@ async function step(name, fn) {
       });
       await v.ctx.close();
       const w = await openFrits(profile);
-      assert.match(await w.page.locator("#sicherung-stand").innerText(), /Sicherung fällig: seit \d+ Tagen/);
+      assert.match(await w.page.locator("#sicherung-stand").textContent(), /Sicherung fällig: seit \d+ Tagen/);
       assert.ok(await w.page.locator("#sichern.faellig").count(), "the backup button stands out");
       await w.page.click("#info-knopf");
       await w.page.waitForFunction(() => /Sicherung/.test(document.getElementById("info-speicher").textContent));
@@ -328,6 +356,7 @@ async function step(name, fn) {
   } catch (err) {
     failed = true;
     console.error("FEHLER:", err);
+    if (SHOTS && letzteSeite) await letzteSeite.screenshot({ path: path.join(SHOTS, "fehler.png") }).catch(() => {});
   } finally {
     server.kill();
     fs.rmSync(tmp, { recursive: true, force: true });
