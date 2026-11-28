@@ -1,6 +1,8 @@
-// End-to-end check of the browser version in a real Chromium (Playwright).
+// End-to-end check of the browser version in a real browser (Playwright).
 //
 //   uv run python browser/build.py && node browser/tests/e2e.cjs
+//   FRITS_E2E_BROWSER=webkit node browser/tests/e2e.cjs          # Safari's engine (Mac)
+//   FRITS_E2E_BROWSER=webkit FRITS_E2E_GERAET="iPhone 13" …      # Safari on an iPhone
 //
 // It serves dist/ under /FRITS/ like GitHub Pages, starts with an empty browser profile and
 // walks through: start, setup with a (wrong) Claude key, reading an old invoice from a photo,
@@ -8,7 +10,11 @@
 // window sizes. The 180 MB redaction model can't be downloaded in tests, so a small word list
 // stands in for it (the same answer format). Screenshots go to $FRITS_E2E_SHOTS if set.
 "use strict";
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const ENGINE = process.env.FRITS_E2E_BROWSER || "chromium";
+const browserType = playwright[ENGINE];
+const GERAET = process.env.FRITS_E2E_GERAET ? playwright.devices[process.env.FRITS_E2E_GERAET] : null;
+if (process.env.FRITS_E2E_GERAET && !GERAET) throw new Error("unknown device " + process.env.FRITS_E2E_GERAET);
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
@@ -52,8 +58,13 @@ async function shot(page, name) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") });
 }
 
+function optionen(viewport) {
+  // On a phone the device decides the window (and touch); elsewhere the given size.
+  return GERAET ? { ...GERAET, acceptDownloads: true } : { viewport, acceptDownloads: true };
+}
+
 async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash = "") {
-  const ctx = await chromium.launchPersistentContext(profile, { viewport, acceptDownloads: true });
+  const ctx = await browserType.launchPersistentContext(profile, optionen(viewport));
   const page = ctx.pages()[0] || (await ctx.newPage());
   page.on("dialog", (d) => d.accept());
   if (process.env.FRITS_E2E_DEBUG) {
@@ -85,6 +96,7 @@ async function step(name, fn) {
 
 (async () => {
   const server = await startServer();
+  console.log(`Browser: ${ENGINE} ${browserType.name()}${GERAET ? " als " + process.env.FRITS_E2E_GERAET : ""}`);
   const profile = path.join(tmp, "profil");
   let failed = false;
   try {
@@ -195,7 +207,7 @@ async function step(name, fn) {
     await s.ctx.close();
 
     await step("Ohne Internet starten", async () => {
-      const ctx = await chromium.launchPersistentContext(profile, { viewport: { width: 1280, height: 800 } });
+      const ctx = await browserType.launchPersistentContext(profile, optionen({ width: 1280, height: 800 }));
       const page = ctx.pages()[0] || (await ctx.newPage());
       await page.goto(BASE + "#/invoices"); // online once, so the service worker is in charge
       await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
@@ -247,7 +259,7 @@ async function step(name, fn) {
       await v.ctx.close();
     });
 
-    for (const width of [1680, 1280, 1024, 820, 390]) {
+    for (const width of GERAET ? [GERAET.viewport.width] : [1680, 1280, 1024, 820, 390]) {
       await step(`Fenster ${width} px: keine Querlage, Leiste passt`, async () => {
         const v = await openFrits(profile, { width, height: width < 500 ? 844 : 900 });
         const m = await v.page.evaluate(() => ({
