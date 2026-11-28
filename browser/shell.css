@@ -68,6 +68,7 @@ h1, h2 { font-family: var(--schrift); color: var(--eiche-tief); }
     padding: 2px max(12px, env(safe-area-inset-right)) max(2px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
   }
   .leiste #speicher-status:not(.warnung) { display: none; }
+  .leiste .stand:not(.warnung):not(.frisch) { display: none; } /* only "fällig" or a fresh ✓ */
   .leiste .knopf, .leiste #info-knopf { display: none; }
   .leiste .testversion-kurz a { display: inline-block; padding: 8px 0; } /* a finger-sized target */
   .leiste #sichern { min-height: 34px; padding: 3px 14px; }

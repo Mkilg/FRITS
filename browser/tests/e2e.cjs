@@ -355,13 +355,16 @@ async function step(name, fn) {
         const m = await v.page.evaluate(() => ({
           scroll: document.documentElement.scrollWidth - innerWidth,
           bar: document.getElementById("leiste").getBoundingClientRect().height,
+          teile: [...document.querySelectorAll("#leiste > *")].filter((e) => e.offsetParent)
+            .map((e) => `${e.id || e.className}@${Math.round(e.getBoundingClientRect().top)}+${Math.round(e.getBoundingClientRect().width)}:${e.textContent.trim().slice(0, 40)}`).join(" | "),
           frame: document.getElementById("app").getBoundingClientRect().height,
           inner: innerHeight,
         }));
         const frameScroll = await v.f().evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.ok(m.scroll <= 0, `page scrolls sideways by ${m.scroll}px`);
         assert.ok(frameScroll <= 0, `app scrolls sideways by ${frameScroll}px`);
-        assert.ok(m.bar < (width <= 640 ? 46 : 60), `bar is ${m.bar}px high`);
+        if (width <= 640) console.log("    Leiste:", Math.round(m.bar), "px:", m.teile);
+        assert.ok(m.bar < (width <= 640 ? 46 : 60), `bar is ${m.bar}px high: ${m.teile}`);
         assert.ok(m.frame > m.inner * 0.75, "the app keeps most of the window");
         assert.ok(await v.page.locator("#testversion-link").isVisible(), "Testversion hint visible");
         const handy = width <= 640;
