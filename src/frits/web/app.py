@@ -3388,6 +3388,13 @@ def _apply_form(draft: Draft, form, customer_by, current: Settings) -> None:
         if not str(description).strip() and not str(quantity).strip():
             continue  # the empty row at the bottom
         what = str(description).strip() or "der neuen Position"
+        if not str(description).strip():
+            # Tester Leonie (2026-11-28): „Jede Position braucht eine Beschreibung“ sagte nicht,
+            # welche. Jetzt zeigt die Meldung auf das leere Feld.
+            raise FeldFehler(
+                f"Position {index + 1} hat noch keine Beschreibung. Was hast du da gemacht?",
+                f"description:{index}",
+            )
         try:
             amount = parse_amount(str(quantity))
         except BillingError:

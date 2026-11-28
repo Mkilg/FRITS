@@ -506,7 +506,7 @@
           each(field, field.name + "#" + seen[field.name]);
         });
       }
-      if (error && saved) {
+      function zurueck(saved, seiteGilt) {
         // The draft's table may have had more rows than the page that comes back (rows that
         // were only typed, never saved): add empty rows first, or those lines get lost
         // (tester Ahmet 2026-11-28: one bad price and both new lines were gone).
@@ -527,11 +527,57 @@
         places(function (field, i) {
           var was = saved[i];
           if (!was || was.n !== field.name) return;
+          // The page knows better for these (a customer just chosen on "Neuer Kunde")
+          if (seiteGilt && seiteGilt.indexOf(field.name) >= 0 && field.value) return;
           if (field.type === "radio" || field.type === "checkbox") field.checked = was.c;
           else field.value = was.v;
         });
         var box = form.closest("details");
         if (box) box.open = true;
+        // Sum and "Bevor daraus eine Rechnung wird" follow the rows again (tester Leonie
+        // 2026-11-28: after an error the page said "Gesamt 0,00 €", the rows were still there)
+        var feld = form.querySelector('[name="description"]');
+        if (feld) feld.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      function sammeln() {
+        var data = {};
+        places(function (field, i) {
+          if (/^(file|hidden|password|submit|button)$/.test(field.type)) return;
+          data[i] = { n: field.name, v: field.value, c: field.checked };
+        });
+        return data;
+      }
+      if (error && saved) zurueck(saved);
+      // A draft keeps what was typed when Fritz leaves without saving: a tap on the tab bar,
+      // or the phone reloading the page after a switch to Mail (tester Leonie 2026-11-28:
+      // "Ich tippe zwei Positionen, gehe kurz zu Heute, und alles ist leer").
+      var offenKey = "frits-offen-" + form.getAttribute("data-merken");
+      var geaendert = false;
+      var abgeschickt = false;
+      if (/^entwurf-/.test(form.getAttribute("data-merken") || "")) {
+        var offen = null;
+        try { offen = JSON.parse(sessionStorage.getItem(offenKey) || "null"); } catch (e) { offen = null; }
+        if (offen && !error) {
+          zurueck(offen, ["customer"]);
+          geaendert = true;
+          var note = document.createElement("p");
+          note.className = "flash flash-hier";
+          note.setAttribute("role", "status");
+          note.textContent = "Deine Eingaben von vorhin sind wieder da. Noch nicht gespeichert.";
+          var vor = form.querySelector(".actions");
+          if (vor) vor.parentNode.insertBefore(note, vor);
+        }
+        if (error && saved) geaendert = true;  // kept after an error, also on a reload (Paul)
+        form.addEventListener("input", function () { geaendert = true; });
+        form.addEventListener("change", function () { geaendert = true; });
+        var sichern = function () {
+          if (!geaendert || abgeschickt) return;
+          try { sessionStorage.setItem(offenKey, JSON.stringify(sammeln())); } catch (e) { /* egal */ }
+        };
+        window.addEventListener("pagehide", sichern);
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "hidden") sichern();
+        });
       }
       // Point at the field the note is about: red frame, cursor in it, number selected.
       var feld = error && error.getAttribute("data-feld");
@@ -572,12 +618,11 @@
         }, { once: true });
       }
       form.addEventListener("submit", function () {
-        var data = {};
-        places(function (field, i) {
-          if (/^(file|hidden|password|submit|button)$/.test(field.type)) return;
-          data[i] = { n: field.name, v: field.value, c: field.checked };
-        });
-        try { sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* egal */ }
+        abgeschickt = true;
+        try {
+          sessionStorage.setItem(key, JSON.stringify(sammeln()));
+          sessionStorage.removeItem(offenKey);
+        } catch (e) { /* egal */ }
       });
     });
   })();

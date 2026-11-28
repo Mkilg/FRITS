@@ -8,7 +8,8 @@
 {% set cols = 6 if rate_column else 5 %}
 <div class="head-row">
   <h1>{{ "Angebot" if is_quote else "Rechnung" }}: Entwurf {{ row.id }}</h1>
-  <span class="muted">aus {{ draft.source_file }}</span>
+  {# Sanne (2026-11-28): „aus von Hand“ #}
+  <span class="muted">{{ "selbst geschrieben" if draft.source_file == "von Hand" else "aus " ~ draft.source_file }}</span>
 </div>
 
 {% if not editable %}

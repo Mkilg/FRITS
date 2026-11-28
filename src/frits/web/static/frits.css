@@ -902,3 +902,9 @@ fieldset.vorsatz legend { margin-bottom: 0.4rem; }
   margin-top: 0.7rem; padding-top: 0.8rem; border-top: 1.5px dashed var(--line); }
 .probier-ende p { margin: 0; flex: 1 1 16rem; }
 @media (pointer: coarse) { .probier-liste a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem 0; } }
+
+/* Leonie (Tester-Runde 2026-11-28): Unter 16 px zoomt iOS beim Antippen in jedes Feld hinein
+   und bleibt dann gezoomt. Auf Touch-Geräten haben Felder darum mindestens 16 px. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
+}

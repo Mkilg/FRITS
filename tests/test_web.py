@@ -223,6 +223,19 @@ def test_bad_number_shows_a_message_not_an_error(client, ws):
         price=["40", "vierzig"],
     )
     assert "Beim Preis von „Kurs“" in page.text and 'data-feld="price:1"' in page.text
+    # Tester Leonie (2026-11-28): „Jede Position braucht eine Beschreibung“ sagte nicht, welche
+    page = post(
+        client,
+        f"/drafts/{draft_id}",
+        action="save",
+        description=["Arbeit", ""],
+        date=["", ""],
+        quantity=["1", "2"],
+        unit=["Std", "Std"],
+        price=["40", "40"],
+    )
+    assert "Position 2 hat noch keine Beschreibung" in page.text
+    assert 'data-feld="description:1"' in page.text
 
 
 def test_injection_warning_is_shown(client, ws):
