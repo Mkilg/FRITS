@@ -21,6 +21,7 @@
     <tr class="total"><td><strong>Summe Ausgaben</strong> <span class="muted">({{ summary.expense_count }} Belege)</span></td><td class="amount"><strong data-zaehlen>{{ summary.expense_total | eur }}</strong></td></tr>
   </table>
   <p class="profit">{{ "Gewinn" if summary.profit >= 0 else "Verlust" }}: <strong data-zaehlen>{{ summary.profit | eur }}</strong></p>
+  {% if offen_anzahl %}<p class="hint">Noch nicht drin: {{ "1 offene Rechnung" if offen_anzahl == 1 else offen_anzahl ~ " offene Rechnungen" }} aus {{ year }} über {{ offen_summe | eur }}. Sie {{ "zählt" if offen_anzahl == 1 else "zählen" }} erst, wenn das Geld da ist, und zwar in dem Jahr, in dem es kommt. <a href="/invoices">Zu den Rechnungen</a></p>{% endif %}
   <div class="row">
     <a class="button" href="/euer/{{ year }}.pdf">Als PDF</a>
     <a class="button" href="/euer/{{ year }}.csv">Als Tabelle (CSV)</a>

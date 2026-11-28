@@ -58,12 +58,15 @@
       {% if draft.customer_address %}<p class="muted">{{ draft.customer_address }}</p>{% endif %}
 
       <div class="table-wrap">
+      {# Paul und Kai (Runde 2): Die Preisliste griff erst nach dem Speichern. Jetzt schlägt sie beim Tippen vor. #}
+      {% set preise = settings.price_list if editable else [] %}
+      {% if preise %}<datalist id="preisliste">{% for p in preise %}<option value="{{ p.name }}" data-unit="{{ p.unit }}" data-price="{{ p.price | price_in }}">{{ p.price | price_in }} € je {{ p.unit }}</option>{% endfor %}</datalist>{% endif %}
       <table class="lines"{% if editable %} data-live data-cols="{{ cols }}" data-rate="{{ (sums.vat_rate | qty | replace(',', '.')) if sums.vat_rate is not none else 0 }}" data-mode="{{ 'klein' if sums.vat_rate is none else ('regel' if rate_column else 'abroad') }}"{% endif %}>
         <thead><tr><th>Leistung</th><th>Datum</th><th>Menge</th><th>Einheit</th><th title="Preis je Einheit">Einzelpreis</th>{% if rate_column %}<th>USt</th>{% endif %}<th class="amount">Betrag</th></tr></thead>
         <tbody>
         {% for line in draft.lines %}
           <tr class="{{ 'needs' if line.unit_price is none }}">
-            <td class="l-leistung" data-k="Leistung"><input name="description" aria-label="Leistung" value="{{ line.description }}" {{ "readonly" if not editable }}>{% if editable %}<button type="button" class="tiny quiet zeile-weg" data-zeile-weg hidden aria-label="Position entfernen" title="Position entfernen">✕</button>{% endif %}</td>
+            <td class="l-leistung" data-k="Leistung"><input name="description" aria-label="Leistung" value="{{ line.description }}" {{ "readonly" if not editable }}{% if preise %} list="preisliste" autocomplete="off"{% endif %}>{% if editable %}<button type="button" class="tiny quiet zeile-weg" data-zeile-weg hidden aria-label="Position entfernen" title="Position entfernen">✕</button>{% endif %}</td>
             <td class="l-datum" data-k="Datum"><input name="date" aria-label="Datum" value="{{ line.date or '' }}" size="10" {{ "readonly" if not editable }}></td>
             <td class="l-menge" data-k="Menge"><input name="quantity" aria-label="Menge" value="{{ line.quantity | qty }}" size="5" inputmode="decimal" {{ "readonly" if not editable }}></td>
             <td class="l-einheit" data-k="Einheit"><select name="unit" aria-label="Einheit" {{ "disabled" if not editable }}>{% for u in units %}<option {{ "selected" if u == line.unit }}>{{ u }}</option>{% endfor %}</select></td>
@@ -82,7 +85,7 @@
         {% endfor %}
         {% if editable %}
           <tr class="blank">
-            <td class="l-leistung" data-k="Leistung"><input name="description" aria-label="Leistung" placeholder="Neue Position"><button type="button" class="tiny quiet zeile-weg" data-zeile-weg hidden aria-label="Position entfernen" title="Position entfernen">✕</button></td>
+            <td class="l-leistung" data-k="Leistung"><input name="description" aria-label="Leistung" placeholder="{{ 'Neue Position, z. B. ' ~ preise[0].name if preise else 'Neue Position' }}"{% if preise %} list="preisliste" autocomplete="off"{% endif %}><button type="button" class="tiny quiet zeile-weg" data-zeile-weg hidden aria-label="Position entfernen" title="Position entfernen">✕</button></td>
             <td class="l-datum" data-k="Datum"><input name="date" aria-label="Datum" size="10"></td>
             <td class="l-menge" data-k="Menge"><input name="quantity" aria-label="Menge" size="5" inputmode="decimal"></td>
             <td class="l-einheit" data-k="Einheit"><select name="unit" aria-label="Einheit">{% for u in units %}<option>{{ u }}</option>{% endfor %}</select></td>
