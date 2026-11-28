@@ -54,6 +54,17 @@
   <h2>{{ "1 Beleg wartet" if receipts | length == 1 else receipts | length ~ " Belege warten" }}</h2>
   <p>Betrag und Datum hat FRITS schon geraten.</p>
   <a class="button primary" href="/expenses?receipt={{ receipts[0].id }}">Ersten Beleg eintragen</a>
+  {% elif naechstes == "erste" %}
+  <h2>Deine erste Rechnung</h2>
+  <p>{% if ai_ready %}Zieh unten eine Notiz, Mail oder ein Foto in den Eingang, dann schreibt FRITS den Entwurf. Oder schreib sie gleich selbst.{% else %}Von Hand dauert sie etwa zwei Minuten: Kunde wählen, Leistung eintragen, fertig.{% endif %}</p>
+  <form method="post" action="/drafts/new"><input type="hidden" name="token" value="{{ token }}"><button class="primary">Rechnung von Hand schreiben</button></form>
+  {% if quest_auftrag %}<p class="fritte-wartet">Lieber erst die Steuer? <a href="{{ quest_auftrag.ziel }}">Steuer {{ quest_auftrag.jahr }} in der Steuer-Quest anfangen</a></p>{% endif %}
+  {% if beispiel_moeglich %}
+  <form method="post" action="/beispiel" class="beispiel-oder">
+    <input type="hidden" name="token" value="{{ token }}">
+    <span class="muted">Oder erst mal schauen, wie es sich anfühlt:</span> <button class="quiet">Mit Beispieldaten ausprobieren</button>
+  </form>
+  {% endif %}
   {% elif naechstes == "quest" %}
   {% set q = quest_auftrag %}
   <h2>Steuer {{ q.jahr }}: {{ q.titel }}</h2>
