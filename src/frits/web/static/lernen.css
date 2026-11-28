@@ -58,7 +58,7 @@ kbd { font: inherit; font-size: 0.85em; padding: 0.05rem 0.4rem; border: 1px sol
 
 .lernen-nav { margin: 1.5rem 0 0.5rem; }
 .lernen-nav .platz { flex: 1; }
-.lesson.warnung { background: #fbeee6; border-color: #eac3b0; color: var(--terrakotta-dunkel); }
+.lesson.warnung { background: #fbeee6; border-color: #eac3b0; border-left-color: var(--terrakotta-dunkel); color: var(--terrakotta-dunkel); }
 .spickzettel { background: linear-gradient(175deg, #fff8e2, var(--creme)); }
 
 @media (max-width: 800px) {

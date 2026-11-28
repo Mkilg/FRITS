@@ -644,6 +644,11 @@ main:has(.sq-tisch) .flash { font-family: var(--schrift, Georgia); box-shadow: 0
 .sq-geist .sq-diorama img { filter: grayscale(.6) brightness(1.08) opacity(.55) drop-shadow(0 6px 4px rgba(30, 15, 0, .2)); }
 .sq-geist .sq-schild { border-style: dashed; }
 .sq-geist .sq-schild small { display: block; font-size: var(--fs-mini); color: var(--terrakotta-dunkel); white-space: nowrap; }
+/* Sanne (Runde 2): the long "Nebenquest: Steuern sparen" covered the next sign ("Werkst…").
+   It wraps onto two short lines, and a real place's sign always lies above the ghost castle. */
+.sq-geist .sq-schild { max-width: 8.5rem; margin-inline: auto; }
+.sq .sq-geist .sq-schild small, .sq-geist .sq-schild small { white-space: normal; line-height: 1.2; }
+.sq-parzelle.sq-geist:not(:hover, :focus-visible) { z-index: 9; }
 .sq-geist:hover .sq-diorama img { filter: grayscale(0) opacity(.9) drop-shadow(0 6px 4px rgba(30, 15, 0, .3)); }
 
 /* Auf der Provinz-Seite: die Karte, mit der man anfängt */
@@ -1274,6 +1279,8 @@ main:has(.sq-tisch) .flash { font-family: var(--schrift, Georgia); box-shadow: 0
 
 /* Der Hafenmarkt */
 .sq-markt-seite { display: flex; flex-direction: column; gap: 1.2rem; }
+/* Sanne (Runde 2): in the column the brass bar shrank to 888 px; it is as wide as on every other quest page */
+.sq-markt-seite > .sq-leiste { width: 100%; box-sizing: border-box; margin-bottom: 0; }
 .sq-markt-seite > section, .sq-markt-seite > header.sq-markt-kopf, .sq-markt-zurueck { width: min(1100px, 100%); margin-left: auto; margin-right: auto; }
 .sq-markt-zurueck { margin-top: -0.6rem; margin-bottom: -0.4rem; }
 .sq-markt-kopf { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; padding: 1.1rem 1.4rem; }
@@ -1717,7 +1724,8 @@ details.sq-mehr-marken .kurz { display: none; }
 .sq-akte.stapel > .sq-karte.vorn { transform: none; min-height: 300px; padding: 1.4rem 1.6rem 1.2rem; gap: 0.7rem;
   box-shadow: 0 1px 0 var(--papier-schatten), 7px 7px 0 -1px #f3e7c9, 7px 7px 0 0 rgba(120, 90, 40, .25), 14px 14px 0 -1px #eadcb6, 14px 14px 0 0 rgba(120, 90, 40, .25), 0 18px 30px rgba(25, 12, 3, .4);
   animation: sq-vorrutschen .35s ease-out; }
-.sq-akte.stapel > .sq-karte.vorn h3 { font-size: var(--fs-titel); }
+/* Sanne (Runde 2): the card title stays below the page title (h1 Rathaus), never as big */
+.sq-akte.stapel > .sq-karte.vorn h3 { font-size: var(--fs-gross); }
 .sq-akte.stapel > .sq-karte.vorn .hinweis { font-size: var(--fs-text); line-height: 1.5; }
 .sq-akte.stapel > .sq-karte.vorn .sq-ablage label.fach { padding: 1.6rem 1rem; font-size: var(--fs-text); font-weight: 600; border-width: 2px; }
 .sq-akte.stapel > .sq-karte.vorn .sq-aktionen { gap: 0.6rem 1rem; }
@@ -1926,7 +1934,6 @@ details.sq-mehr-marken .kurz { display: none; }
 .sq .sq-erledigt li { font-size: var(--fs-klein); hyphens: auto; }
 .sq .sq-karte h3, .sq .sq-erzaehler, .sq .sq-siegelknopf.gross { font-size: var(--fs-gross); }
 .sq .sq-nah-insel h1 { font-size: var(--fs-titel); }
-.sq .sq-akte.stapel > .sq-karte.vorn h3 { font-size: var(--fs-titel); }
 .sq .sq-rand-titel .info-i > :is(summary, .info-i-knopf) { color: var(--tinte); border-color: var(--tinte); text-shadow: none; opacity: .75; }
 .sq-sicherungen { list-style: none; padding: 0; margin: 0.4rem 0 1rem; }
 .sq-sicherungen li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem; padding: 0.35rem 0; border-bottom: 1px dashed rgba(0,0,0,.15); }
