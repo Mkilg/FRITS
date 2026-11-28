@@ -248,7 +248,14 @@ _CATEGORY_WORDS = (
         ),
     ),
     ("telekommunikation", r"telekom|vodafone|\bo2\b|1&1|mobilfunk|\bdsl\b"),
-    ("fortbildung", r"seminar|kurs|workshop|fachbuch|konferenz|tagung"),
+    # "kurs" alone is too wide: a painting teacher buys paper "für den Kurs" (tester round 2026-11-28)
+    (
+        "fortbildung",
+        (
+            r"seminar|kursgebühr|teilnahmegebühr|weiterbildung|fortbildung|online-kurs|onlinekurs"
+            r"|workshop|fachbuch|konferenz|tagung"
+        ),
+    ),
     ("buero", r"porto|briefmarke|deutsche post|dhl|druckerpatrone|toner|papier|büro"),
     ("software", r"abo\b|abonnement|subscription|software|lizenz|adobe|microsoft|apple\.com"),
     ("waren", r"baumarkt|obi\b|hornbach|bauhaus|toom|material"),

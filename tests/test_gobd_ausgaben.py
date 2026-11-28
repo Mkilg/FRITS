@@ -143,6 +143,8 @@ def test_receipt_words_suggest_a_category():
     assert guess_category("Gaststätte Zur Linde\nBewirtung") == "bewirtung"
     assert guess_category("Deutsche Post\nPorto") == "buero"
     assert guess_category("Irgendwas") is None
+    assert guess_category("Pinsel und Aquarellpapier für den Kurs") == "buero"
+    assert guess_category("Kursgebühr Fotografie-Workshop") == "fortbildung"
 
 
 def test_each_reminder_level_says_a_little_more(tmp_path):

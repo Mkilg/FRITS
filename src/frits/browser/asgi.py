@@ -12,7 +12,7 @@ in and put back in front of every link on the way out.
 from __future__ import annotations
 
 import re
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 # A quote or "url(" directly before "/" and then a path: "/invoices", '/steuer/…', url(/static/…).
 # "//" (protocol-relative or comments) and "</" (closing tags) are left alone.
@@ -24,6 +24,28 @@ def strip_prefix(path: str, prefix: str) -> str:
     if prefix and (path == prefix or path.startswith(prefix + "/")):
         path = path[len(prefix) :]
     return path or "/"
+
+
+def strip_prefix_from_form(body: bytes, content_type: str, prefix: str) -> bytes:
+    """Hidden fields like back=/drafts/1 were written into the page with the prefix in front
+    (add_prefix can't tell a link from a value). On the way back in, the app must see its own
+    address again, or checks like re.fullmatch(r"/drafts/(\\d+)", back) miss."""
+    if not prefix or not body:
+        return body
+    ct = content_type.lower()
+    if ct.startswith("application/x-www-form-urlencoded"):
+        quoted = quote(prefix, safe="").encode()  # "/FRITS/app" arrives as "%2FFRITS%2Fapp"
+        for p in (quoted, prefix.encode()):
+            start = rb"(^|&)([^=&]*=)" + re.escape(p)
+            body = re.sub(start + rb"(?=%2F|/)", rb"\1\2", body)
+            body = re.sub(
+                start + rb"(?=&|$)", rb"\1\2%2F", body
+            )  # the prefix alone is the start page
+        return body
+    if ct.startswith("multipart/form-data"):
+        # a text field's value starts right after the blank line of its part header
+        return re.sub(rb"(\r\n\r\n)" + re.escape(prefix.encode()) + rb"(?=/|\r\n)", rb"\1", body)
+    return body
 
 
 def add_prefix(text: str, prefix: str) -> str:
@@ -59,6 +81,8 @@ async def handle(
     path = strip_prefix(parts.path or "/", prefix)
     # Nobody else can reach this app (it runs inside this browser tab), so it is "localhost".
     headers = [(k, v) for k, v in headers if k.lower() != "host"] + [("host", "localhost")]
+    content_type = next((v for k, v in headers if k.lower() == "content-type"), "")
+    body = strip_prefix_from_form(body, content_type, prefix)
     scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.3"},

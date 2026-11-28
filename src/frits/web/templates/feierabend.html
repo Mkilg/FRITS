@@ -40,7 +40,9 @@
   </ul>
   {% if picture("rueckblick-buendel") %}{{ picture_tag("rueckblick-buendel", "buendel") }}{% endif %}
   <p class="hint">Alles ist gespeichert.</p>
-  {% if sicherung_faellig %}
+  {% if im_browser() %}
+  <p class="hint">Ab und zu sichern: <button type="button" class="tiny" data-sicherung-laden>Sicherung herunterladen</button> {{ info_i("FRITS liegt nur in diesem Browser. Löschst du die Browserdaten, ist sonst alles weg.") }}</p>
+  {% elif sicherung_faellig %}
   <form method="post" action="/sicherung" class="sicherung-hinweis" data-busy="Ich sichere. Das dauert einen Moment.">
     <input type="hidden" name="token" value="{{ token }}">
     <input type="hidden" name="back" value="/feierabend">
