@@ -10,11 +10,27 @@
   </div>
 </div>
 {% if invoices %}
+{# Tester Paul (2026-11-28, 25 Kunden): Bei vielen Rechnungen fehlten Suche, Filter und die Summe „offen“ #}
+<div class="rechnungs-filter" data-rechnungs-filter>
+  <p class="offen-summe">{% if offen_anzahl %}Offen: <strong>{{ offen_anzahl }} Rechnung{{ "en" if offen_anzahl != 1 }}, {{ offen_summe | eur }}</strong>{% if ueberfaellig %} · <span class="badge late">{{ ueberfaellig }} überfällig</span>{% endif %}{% else %}Nichts offen. Alles bezahlt.{% endif %}</p>
+  {% if invoices | length > 5 %}
+  <div class="row filter-reihe">
+    <div class="pillen" role="group" aria-label="Rechnungen zeigen">
+      <button type="button" class="pille" data-filter="alle" aria-pressed="true">Alle</button>
+      <button type="button" class="pille" data-filter="offen" aria-pressed="false">Offen</button>
+      {% if ueberfaellig %}<button type="button" class="pille" data-filter="überfällig" aria-pressed="false">Überfällig</button>{% endif %}
+      <button type="button" class="pille" data-filter="bezahlt" aria-pressed="false">Bezahlt</button>
+    </div>
+    <label class="suche"><span class="sr-only">Rechnungen durchsuchen</span><input type="search" data-suche placeholder="Suchen: Kunde, Nummer, Betrag" autocomplete="off"></label>
+  </div>
+  <p class="muted" data-nichts hidden>Keine Rechnung passt.</p>
+  {% endif %}
+</div>
 <div class="table-wrap"><table class="table rechnungen">
   <thead><tr><th>Nummer</th><th>Kunde</th><th>Datum</th><th class="amount">Betrag</th><th>Status</th><th></th></tr></thead>
   <tbody>
   {% for i in invoices %}
-  <tr id="r-{{ i.number }}">
+  <tr id="r-{{ i.number }}" data-status="{{ 'offen' if i.status in ('offen', 'überfällig') else i.status }}{{ ' überfällig' if i.status == 'überfällig' }}">
     <td class="r-nr">{% if i.pdf_path %}<a href="/invoices/{{ i.number }}/pdf" target="_blank">{{ i.number }}</a>{% else %}{{ i.number }}{% endif %}{% if i.earlier %} <small class="muted" title="Vor FRITS geschrieben und hier nachgetragen">nachgetragen</small>{% endif %}</td>
     <td class="r-kunde">{{ i.customer }}</td>
     <td class="r-datum">{{ i.issue_date | de_date }}</td>

@@ -10,6 +10,7 @@
   {% block head %}{% endblock %}
 </head>
 <body data-effekte="{{ settings.effects }}"{% if sounds %} data-frits-sound="on" data-frits-sound-base="{{ sounds }}"{% endif %}>
+<a class="zum-inhalt" href="#inhalt">Zum Inhalt springen</a>
 {% set nav_orte = [("/", "Heute"), ("/invoices", "Rechnungen"), ("/expenses", "Ausgaben"), ("/customers", "Kunden"), ("/steuer", "Steuer-Quest")] %}
 {% set nav_gruppen = {"/invoices": ["/invoices", "/drafts", "/quotes"], "/expenses": ["/expenses", "/receipts", "/euer", "/ustva"]} %}
 {% set ns_ort = namespace(ort="") %}
@@ -65,7 +66,7 @@
   {% endif %}
 </header>
 {% set cues = flashes | selectattr("cue") | map(attribute="cue") | list %}
-<main{% if cues and sounds %} data-cue="{{ cues[-1] }}"{% endif %}>
+<main id="inhalt" tabindex="-1"{% if cues and sounds %} data-cue="{{ cues[-1] }}"{% endif %}>
   {% if beispiel_aktiv and not nav.startswith("/beispiel") and nav != "/" %}{# Heute has the "Probier mal" card instead #}
   <div class="beispiel-leiste" role="note"><span><strong>Beispiel-Werkstatt:</strong> Alles hier ist ausgedacht.<span class="breit-nur"> Probier ruhig alles aus.</span></span> <a class="button tiny" href="/beispiel/ende">Selbst loslegen</a></div>
   {% endif %}

@@ -449,6 +449,9 @@ body[data-effekte="verspielt"] .flash.karte::before { display: inline-block; ani
 /* Keyboard focus: a gold ring around a thin ink line, visible on paper and on the dark quest table */
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinte); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+/* Nora (2026-11-28): Auf dem goldenen Hauptknopf war der goldene Ring fast unsichtbar (1,6:1),
+   und der Schatten des Knopfs überschrieb die Tinten-Linie. Hier ist der Ring Tinte. */
+button.primary:focus-visible, .button.primary:focus-visible { outline-color: var(--tinte); box-shadow: 0 2px 0 var(--ocker-dunkel), 0 0 0 5px var(--gold); }
 input.falsch:focus-visible, select.falsch:focus-visible, textarea.falsch:focus-visible { outline-color: var(--ketchup); box-shadow: 0 0 0 3px rgba(178, 70, 40, 0.18); }
 input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; vertical-align: -0.2rem; margin: 0 0.3rem 0 0;
   accent-color: var(--moos-dunkel); }
@@ -804,6 +807,41 @@ ul.wartet-frueher li { display: flex; flex-wrap: wrap; align-items: center; gap:
   .table.rechnungen td.actions .annehmen { order: -1; flex-basis: 100%; }
 }
 
+/* Rechnungen am iPad (Tester Paul 2026-11-28): Bei 820 px war die Tabelle 944 px breit und
+   „Bezahlt am“, „Kopieren“, „Stornieren“ lagen halb neben dem Bildschirm. Zwischen Handy und
+   großem Bildschirm steht jede Rechnung in einer Zeile, die Knöpfe darunter. */
+@media (min-width: 601px) {
+  .table.rechnungen, .table.rechnungen tbody { display: block; width: 100%; }
+  .table.rechnungen thead { display: none; }
+  .table.rechnungen tr { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr) auto minmax(7rem, auto);
+    grid-template-areas: "nr kunde datum betrag" "status aktion aktion aktion";
+    column-gap: 1rem; row-gap: 0.3rem; align-items: baseline; padding: 0.6rem 0.2rem; border-bottom: 1px solid var(--line); }
+  .table.rechnungen td { border: 0; padding: 0; text-align: left; min-width: 0; }
+  .table.rechnungen .r-nr { grid-area: nr; font-weight: 600; }
+  .table.rechnungen td.amount { grid-area: betrag; text-align: right; white-space: nowrap; font-weight: 600; }
+  .table.rechnungen .r-kunde { grid-area: kunde; overflow-wrap: anywhere; }
+  .table.rechnungen .r-datum { grid-area: datum; color: var(--muted); white-space: nowrap; }
+  .table.rechnungen .r-status { grid-area: status; display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; align-items: center; }
+  .table.rechnungen td.actions { grid-area: aktion; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: flex-end; white-space: normal; }
+  .table.rechnungen td.actions form { margin: 0; }
+  .table.rechnungen td.actions details { flex-basis: 100%; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .table.rechnungen tr { grid-template-areas: "nr kunde datum betrag" "status status status status" "aktion aktion aktion aktion"; }
+  .table.rechnungen td.actions { justify-content: flex-start; }
+  .table.rechnungen td.actions button.tiny { min-height: 40px; }
+}
+.rechnungs-filter { margin: 0 0 0.6rem; }
+.rechnungs-filter .offen-summe { margin: 0 0 0.5rem; }
+.filter-reihe { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.pillen { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/* Wie ein Umschalter: die gewählte Pille ist Papier, die anderen nur umrandet auf dem Brett */
+.pillen .pille { min-height: 36px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: var(--fs-klein);
+  background: transparent; color: #fcf6e6; border: 1px solid rgba(252, 246, 230, 0.55); box-shadow: none; }
+.pillen .pille[aria-pressed="true"] { background: var(--papier, #fcf6e6); color: var(--eiche-tief, #3a2412); border-color: var(--papier, #fcf6e6); font-weight: 600; }
+.filter-reihe .suche input { min-width: min(18rem, 100%); padding: 0.45rem 0.7rem; border-radius: 999px; border: 1px solid var(--line); background: #fffdf6; color: var(--ink-papier, #24395c); font: inherit; font-size: var(--fs-klein); }
+.table.rechnungen tr[hidden] { display: none !important; }
+
 /* Ausgaben am Handy: jede Ausgabe eine Zeile wie ein Kassenzettel (Bei + Betrag oben,
    Wofür darunter, Datum und Kategorie klein), die Summe als eigene Zeile. Keine Tabelle
    zum seitlich Wischen, Betrag und Summe sind immer zu sehen. */
@@ -902,3 +940,15 @@ fieldset.vorsatz legend { margin-bottom: 0.4rem; }
   margin-top: 0.7rem; padding-top: 0.8rem; border-top: 1.5px dashed var(--line); }
 .probier-ende p { margin: 0; flex: 1 1 16rem; }
 @media (pointer: coarse) { .probier-liste a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem 0; } }
+
+/* Leonie (Tester-Runde 2026-11-28): Unter 16 px zoomt iOS beim Antippen in jedes Feld hinein
+   und bleibt dann gezoomt. Auf Touch-Geräten haben Felder darum mindestens 16 px. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
+}
+
+/* Nora (2026-11-28): Mit der Tastatur waren es 10 bis 24 Tabs bis zum Inhalt */
+.zum-inhalt { position: absolute; left: 0.5rem; top: -4rem; z-index: 1000; padding: 0.5rem 1rem; border-radius: 999px;
+  background: var(--papier); color: var(--tinte); font-weight: 600; text-decoration: none; }
+.zum-inhalt:focus { top: 0.5rem; }
+main:focus { outline: none; }

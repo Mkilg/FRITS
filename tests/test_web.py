@@ -223,6 +223,19 @@ def test_bad_number_shows_a_message_not_an_error(client, ws):
         price=["40", "vierzig"],
     )
     assert "Beim Preis von „Kurs“" in page.text and 'data-feld="price:1"' in page.text
+    # Tester Leonie (2026-11-28): „Jede Position braucht eine Beschreibung“ sagte nicht, welche
+    page = post(
+        client,
+        f"/drafts/{draft_id}",
+        action="save",
+        description=["Arbeit", ""],
+        date=["", ""],
+        quantity=["1", "2"],
+        unit=["Std", "Std"],
+        price=["40", "40"],
+    )
+    assert "Position 2 hat noch keine Beschreibung" in page.text
+    assert 'data-feld="description:1"' in page.text
 
 
 def test_injection_warning_is_shown(client, ws):
@@ -1561,3 +1574,24 @@ def test_inbox_without_ai_goes_to_look_at_by_hand(client, ws):
 def test_invoices_page_has_a_new_invoice_button(client):
     page = client.get("/invoices")
     assert 'action="/drafts/new"' in page.text and "+ Neue Rechnung" in page.text
+
+
+def test_rechnungsliste_zeigt_was_offen_ist(client, ws):
+    """Tester Paul (2026-11-28, 25 Kunden): keine Summe „offen“, kein Filter, keine Suche."""
+    drop_and_read(client, ws, "01_notiz_meier.txt")
+    post(
+        client,
+        f"/drafts/{latest_draft(ws)}",
+        action="approve",
+        customer="erika-meier",
+        description=["Lampe im Flur montiert"],
+        date=["12.10.2026"],
+        quantity=["2"],
+        unit=["Std"],
+        price=["40"],
+    )
+    page = client.get("/invoices").text
+    assert "Offen: <strong>1 Rechnung, 80,00 €</strong>" in page
+    assert 'data-status="offen"' in page
+    post(client, "/invoices/2026-0001/paid")
+    assert "Nichts offen. Alles bezahlt." in client.get("/invoices").text

@@ -1233,10 +1233,16 @@ def create_app(
         staged = staged_review(frueher) if frueher else None
         if frueher and staged is None:
             flash("Das Dokument ist nicht mehr da. Zieh es bitte noch einmal auf das Feld.")
+        alle = list_invoices(db(), today())
+        offen = [i for i in alle if i["status"] in ("offen", "überfällig")]
         return page(
             request,
             "invoices.html",
-            invoices=list_invoices(db(), today()),
+            invoices=alle,
+            # Tester Paul (2026-11-28): „Wie viel ist noch offen?“ stand nirgends
+            offen_anzahl=len(offen),
+            offen_summe=sum((Decimal(str(i["gross"])) for i in offen), Decimal(0)),
+            ueberfaellig=sum(1 for i in offen if i["status"] == "überfällig"),
             credits=gutschriften.listing(db()),
             today_iso=today().isoformat(),
             earlier_tax=EARLIER_TAX,
@@ -3388,6 +3394,13 @@ def _apply_form(draft: Draft, form, customer_by, current: Settings) -> None:
         if not str(description).strip() and not str(quantity).strip():
             continue  # the empty row at the bottom
         what = str(description).strip() or "der neuen Position"
+        if not str(description).strip():
+            # Tester Leonie (2026-11-28): „Jede Position braucht eine Beschreibung“ sagte nicht,
+            # welche. Jetzt zeigt die Meldung auf das leere Feld.
+            raise FeldFehler(
+                f"Position {index + 1} hat noch keine Beschreibung. Was hast du da gemacht?",
+                f"description:{index}",
+            )
         try:
             amount = parse_amount(str(quantity))
         except BillingError:
