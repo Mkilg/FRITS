@@ -1,9 +1,22 @@
 # FRITS
 Fantastisches Rechnungsschreibungs IT-System
 
-Drop a note, email or photo into a folder and get an invoice draft back. Names, addresses and bank details are replaced on your own computer before any AI sees the text. Mascot: a French fry.
+> **Ein experimentelles, privates Projekt von Marie Kilg.**
+> FRITS ist **kein Produkt**, sondern ein Bastel- und Lernprojekt, das Marie in ihrer Freizeit baut. Es ist **keine Steuer-, Rechts- oder Finanzberatung**. Und es ist **kein Projekt des BR, der ARD oder eines ihrer Sender**: Marie hat es als Privatperson gemacht. Es gibt keinen Support und keine Garantie, dass alles stimmt.
 
-Status: v1 is done and in use; FRITS keeps growing (Steuer-Quest, Notfall-Chat, a small game around the paperwork). It is a free, non-commercial hobby project for freelancers in Germany, made by Marie Kilg as a private person. FRITS is not a project of the ARD or any of its broadcasters.
+## Ausprobieren
+
+Du brauchst kein Konto und musst nichts bezahlen. Deine Daten bleiben auf deinem Gerät.
+
+| Was | Für wen | Link |
+|---|---|---|
+| **Erst schwärzen, dann fragen** | Alle, die KI mit vertraulichen Texten nutzen wollen: ein kleiner Kurs, eine Schwärz-Werkbank und Prompts. Läuft auf jedem Gerät, schickt nichts ins Internet. | [Im Browser öffnen](https://mkilg.github.io/FRITS/mini/) · [als ZIP](https://mkilg.github.io/FRITS/mini/erst-schwaerzen-dann-fragen.zip) |
+| **FRITS im Browser** | Zum Ausprobieren: das ganze FRITS ohne Installation. Für echte Buchhaltung ist es noch eine Testversion (in Safari kaum getestet, der Browser kann Daten löschen). | [Im Browser öffnen](https://mkilg.github.io/FRITS/) |
+| **FRITS für den Mac** | Für Neugierige mit Mac (ab macOS 13). Fast 1 GB groß, nicht von Apple geprüft: Beim ersten Start musst du sie in den Systemeinstellungen freigeben. | [Releases](https://github.com/Mkilg/FRITS/releases/latest) |
+
+Datenschutz der Webseite: [datenschutz.html](https://mkilg.github.io/FRITS/datenschutz.html). Fehler gefunden? Schreib ein [Issue](https://github.com/Mkilg/FRITS/issues) (bitte ohne echte Namen, Adressen oder Kontonummern).
+
+*In English: FRITS is an experimental private project by Marie Kilg. It is not a product, not tax, legal or financial advice, and not a project of BR, ARD or any of its broadcasters. Drop a note, email or photo into FRITS and get an invoice draft back; names, addresses and bank details are replaced on your own device before any AI sees the text. Mascot: a French fry.*
 
 ## Hinweis
 
@@ -24,7 +37,7 @@ Wenn du FRITS beruflich mit Kundendaten nutzt, bist du für diese Daten verantwo
 
 ## Lizenzen
 
-FRITS steht unter der [MIT-Lizenz](LICENSE). Klänge und Maskottchen-Zeichnungen sind selbst gemacht (Code), die gemalten Bilder hat Marie mit einer Bild-KI erstellt. Die Prüfregeln für E-Rechnungen in `tests/fixtures/en16931/` stehen unter EUPL 1.2. Die Schrift DejaVu und die Bibliotheken haben eigene freie Lizenzen: Die Mac-App bringt sie alle in `LIZENZEN.txt` mit (erzeugt von `tools/third_party_licenses.py`).
+FRITS steht unter der [MIT-Lizenz](LICENSE). Klänge und Maskottchen-Zeichnungen sind selbst gemacht (Code), die gemalten Bilder hat Marie mit einer Bild-KI erstellt. Die Prüfregeln für E-Rechnungen in `tests/fixtures/en16931/` stehen unter EUPL 1.2. Die Schrift DejaVu und die Bibliotheken haben eigene freie Lizenzen: Die Mac-App bringt sie alle in `LIZENZEN.txt` mit, die Browser-Version unter [mkilg.github.io/FRITS/LIZENZEN.txt](https://mkilg.github.io/FRITS/LIZENZEN.txt) (beide erzeugt von `tools/third_party_licenses.py`).
 
 ## Try FRITS
 

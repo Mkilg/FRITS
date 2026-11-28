@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Datenschutz · FRITS</title>
+<meta name="description" content="Was beim Besuch der FRITS-Webseite mit deinen Daten passiert.">
+<link rel="icon" href="fry.svg">
+<link rel="stylesheet" href="shell.css">
+<style>
+  body { display: block; }
+  .seite { max-width: 40rem; margin: 0 auto; padding: 24px 16px 48px; }
+  .seite h1 { font-size: 1.8rem; margin: 0.4rem 0 0.8rem; }
+  .seite h2 { font-size: 1.2rem; margin: 1.6rem 0 0.4rem; }
+  .seite a { color: var(--ocker-dunkel); overflow-wrap: anywhere; }
+  .seite ul { padding-left: 1.2rem; }
+  .seite li { margin-bottom: 0.4rem; }
+</style>
+</head>
+<body>
+<main class="seite">
+  <p class="klein"><a href="./">FRITS im Browser</a> · <a href="mini/">Erst schwärzen, dann fragen</a></p>
+  <h1>Datenschutz</h1>
+
+  <p class="testversion"><b>Kurz gesagt:</b> Es gibt keinen FRITS-Server, kein Konto, keine Cookies,
+    keine Werbung und keine Statistik. Marie bekommt von dir nichts zu sehen. Deine Rechnungen,
+    Kunden und Texte bleiben in deinem Browser auf deinem Gerät.</p>
+
+  <h2>Wer steckt dahinter?</h2>
+  <p>FRITS ist ein experimentelles, privates und kostenloses Projekt von Marie Kilg, kein Produkt.
+    Es ist kein Projekt des BR, der ARD oder eines ihrer Sender. Kontakt: <a href="mailto:hallo@kilg.de">hallo@kilg.de</a>.</p>
+
+  <h2>Die Webseite selbst (GitHub Pages)</h2>
+  <p>Die Seite liegt bei GitHub Pages (GitHub, Inc., USA, ein Teil von Microsoft). Wenn du sie aufrufst,
+    verarbeitet GitHub technisch nötige Daten wie deine IP-Adresse, die Uhrzeit und deinen Browser,
+    zum Beispiel um die Seite auszuliefern und Angriffe abzuwehren. Marie hat auf diese Daten keinen
+    Zugriff. Mehr dazu in der
+    <a href="https://docs.github.com/de/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">Datenschutzerklärung von GitHub</a>.</p>
+
+  <h2>Was in deinem Browser gespeichert wird</h2>
+  <ul>
+    <li><b>FRITS im Browser</b> speichert deine Daten im Speicher dieses Browsers (IndexedDB) und eine
+      Kopie des Programms, damit es auch ohne Internet startet. Das ist nötig, damit FRITS
+      funktioniert, und verlässt dein Gerät nicht. Dein KI-Schlüssel liegt getrennt davon und kommt nie in eine Sicherung.</li>
+    <li><b>Erst schwärzen, dann fragen</b> merkt sich nur, welche Kapitel du schon gelesen hast
+      (localStorage). Deine Texte in der Werkbank speichert es nicht und schickt sie nirgendwohin.</li>
+    <li>Löschen kannst du alles, indem du in deinem Browser die Websitedaten für mkilg.github.io
+      löschst. Lade vorher eine Sicherung herunter, sonst sind deine Rechnungen weg.</li>
+  </ul>
+
+  <h2>Das Schwärz-Modell (Hugging Face)</h2>
+  <p>Wenn FRITS im Browser zum ersten Mal schwärzt (oder kurz nachdem du einen KI-Schlüssel eingetragen
+    hast), lädt dein Browser einmal ein Modell
+    zum Erkennen von Namen, Orten und Firmen (etwa 180 MB) von Hugging Face (Hugging Face, Inc., USA).
+    Dabei sieht Hugging Face deine IP-Adresse und deinen Browser, aber keinen Text von dir: Das
+    Schwärzen passiert danach auf deinem Gerät. Mehr dazu in der
+    <a href="https://huggingface.co/privacy" rel="noopener">Datenschutzerklärung von Hugging Face</a>.
+    Danach behält dein Browser das Modell und lädt es nicht noch einmal.</p>
+
+  <h2>Die KI, die du selbst wählst</h2>
+  <p>FRITS schickt nur dann etwas an eine KI, wenn du das auslöst, und nur an den Anbieter, den du in den
+    Einstellungen gewählt hast (zum Beispiel Anthropic/Claude, OpenAI oder OpenRouter), mit deinem
+    eigenen Schlüssel. Der Text geht direkt aus deinem Browser dorthin, nicht über Marie. Vorher
+    ersetzt FRITS Namen, Adressen, Kontonummern und Ähnliches durch Platzhalter. Für das, was der
+    Anbieter mit dem Text macht, gelten seine Bedingungen; den Vertrag mit ihm schließt du selbst.
+    Geschwärzter Text kann rechtlich trotzdem noch als personenbezogen gelten.</p>
+
+  <h2>Wenn du Marie schreibst</h2>
+  <p>Schreibst du eine Mail oder ein Issue auf GitHub, sieht Marie deinen Namen, deine Adresse und was du
+    schreibst. Sie nutzt das nur, um zu antworten und Fehler zu beheben. Bitte schick keine echten
+    Kundendaten, Adressen oder Kontonummern mit.</p>
+
+  <h2>Deine Rechte</h2>
+  <p>Du hast nach der DSGVO das Recht auf Auskunft, Berichtigung und Löschung deiner Daten und kannst
+    dich bei einer Datenschutz-Aufsichtsbehörde beschweren. Weil Marie über die Webseite keine Daten von
+    dir bekommt, wende dich für die Daten bei GitHub, Hugging Face oder deinem KI-Anbieter bitte direkt
+    an diese.</p>
+
+  <p class="klein">Stand: 28. November 2026</p>
+</main>
+</body>
+</html>
