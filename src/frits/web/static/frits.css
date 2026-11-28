@@ -708,11 +708,17 @@ button.klang.an .glocke-bild img { filter: drop-shadow(0 0 4px rgba(233, 189, 79
 
 /* The question before a step that can't be undone: a card, not the browser's grey box. */
 dialog.rueckfrage-karte { max-width: min(30rem, calc(100vw - 2rem)); border: 1px solid var(--line);
-  border-radius: 14px; padding: 1.3rem 1.4rem 1.1rem; background: var(--card, #fffaf0); color: inherit;
+  border-radius: var(--radius); padding: 1.3rem 1.4rem 1.1rem; background: var(--card, #fffaf0); color: inherit;
   box-shadow: 0 18px 50px rgba(60, 40, 10, 0.28); font-size: var(--fs-text); line-height: 1.5; }
 dialog.rueckfrage-karte::backdrop { background: rgba(40, 28, 10, 0.35); }
 dialog.rueckfrage-karte p { margin: 0 0 1rem; white-space: pre-line; }
 dialog.rueckfrage-karte .row { gap: 0.6rem; justify-content: flex-end; flex-wrap: wrap; }
+/* Sanne (Runde 2): the question is the heading, the address a small paper card */
+dialog.rueckfrage-karte .rueckfrage-frage { margin: 0 0 0.7rem; font-size: var(--fs-gross); line-height: 1.3; }
+dialog.rueckfrage-karte p.rueckfrage-an { margin: -0.6rem 0 1rem; padding: 0.55rem 0.8rem; border: 1px solid var(--papier-schatten, #e3d3b2);
+  border-radius: var(--radius); background: var(--papier, #fdf8ec); color: var(--ink-papier, var(--ink)); font-weight: 600; }
+dialog.rueckfrage-karte p.hint { margin: 0 0 1rem; }
+dialog.rueckfrage-karte .row { margin-top: 0.4rem; }
 main .kopf-salz .salz-zeichen { color: var(--papier-schatten); }
 
 /* Feierabend: the day's closing credits (spiel.abspann.bilanz) */
@@ -847,6 +853,8 @@ ul.wartet-frueher li { display: flex; flex-wrap: wrap; align-items: center; gap:
   .table.rechnungen td.actions { justify-content: flex-start; }
   .table.rechnungen td.actions button.tiny { min-height: 40px; }
 }
+/* Paul (Runde 2): mit dem Finger am iPad 44 px, die 32 und 40 px oben gelten nur für die Maus */
+@media (pointer: coarse) { .table.rechnungen td.actions button.tiny { min-height: 44px; } }
 .rechnungs-filter { margin: 0 0 0.6rem; }
 .rechnungs-filter .offen-summe { margin: 0 0 0.5rem; }
 .filter-reihe { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
@@ -892,10 +900,11 @@ ul.wartet-frueher li { display: flex; flex-wrap: wrap; align-items: center; gap:
    (frits.js). Only inline elements, so it can stand inside a sentence. */
 .info-i { display: inline-block; position: relative; vertical-align: middle; margin-left: 0.25rem; line-height: 1; }
 button.info-i-knopf { display: inline-flex; align-items: center; justify-content: center; padding: 0; min-height: 0;
-  width: 1.25rem; height: 1.25rem; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted);
+  width: 1.5rem; height: 1.5rem; border-radius: 50%; border: 1.5px solid var(--muted); color: var(--muted);
   background: transparent; box-shadow: none; font: italic 700 var(--fs-mini)/1 Georgia, serif; cursor: pointer; }
 button.info-i-knopf:hover, .info-i.offen > button.info-i-knopf { border-color: currentColor; color: inherit; background: transparent; }
-button.info-i-knopf:focus-visible { outline: 2px solid var(--ocker); outline-offset: 2px; }
+/* Nora (Runde 2): 24 px instead of 20, and a dark focus ring, the ochre one had only 2:1 on paper */
+button.info-i-knopf:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 /* Lena (Runde 61): the round "i" is small, but a finger needs 44 px. An invisible ring makes
    the tap area 44 × 44 without making the "i" bigger. */
 button.info-i-knopf { position: relative; }

@@ -25,8 +25,42 @@
     if (typeof HTMLDialogElement !== "function") { done(window.confirm(message)); return; }
     var d = document.createElement("dialog");
     d.className = "rueckfrage-karte";
-    var p = document.createElement("p");
-    p.textContent = message;
+    // Sanne (Runde 2): no wall of text. The question up to its "?" is the heading, an
+    // address (a block with line breaks) sits on a small paper card, the rest is a hint.
+    var bloecke = String(message).split(/\n\s*\n/), erster = bloecke.shift();
+    var q = erster.indexOf("?");
+    if (q > 0 && q < 100) {
+      var kopf = document.createElement("h2");
+      kopf.className = "rueckfrage-frage";
+      kopf.id = "rueckfrage-" + Date.now();
+      kopf.textContent = erster.slice(0, q + 1);
+      d.appendChild(kopf);
+      d.setAttribute("aria-labelledby", kopf.id);
+      erster = erster.slice(q + 1).trim();
+    }
+    if (erster) {
+      var an = erster.indexOf("\n");
+      if (an > 0) {
+        var vor = document.createElement("p");
+        vor.textContent = erster.slice(0, an);
+        var karte = document.createElement("p");
+        karte.className = "rueckfrage-an";
+        karte.textContent = erster.slice(an + 1);
+        d.appendChild(vor); d.appendChild(karte);
+      } else {
+        var satz = document.createElement("p");
+        satz.textContent = erster;
+        d.appendChild(satz);
+      }
+    }
+    bloecke.forEach(function (b) {
+      var h = document.createElement("p");
+      b = b.trim();
+      // a warning ("Achtung: …") stays in full ink, only the small print is grey
+      h.className = /^Achtung/.test(b) ? "rueckfrage-achtung" : "hint";
+      h.textContent = b;
+      d.appendChild(h);
+    });
     var row = document.createElement("div");
     row.className = "row";
     var yes = document.createElement("button");
@@ -34,7 +68,7 @@
     var no = document.createElement("button");
     no.type = "button"; no.className = "quiet"; no.textContent = "Noch nicht";
     row.appendChild(yes); row.appendChild(no);
-    d.appendChild(p); d.appendChild(row);
+    d.appendChild(row);
     document.body.appendChild(d);
     var answered = false;
     function answer(ok) {
@@ -819,6 +853,20 @@
   // On the phone the text is a sheet fixed to the bottom of the screen. A tilted title
   // around the "i" (transform) would pin it to the title instead (Lena Runde 62), so while
   // open the sheet sits directly in <body> (or its <dialog>) and goes back home when it closes.
+  // Nora (Runde 2): without its own name the "i" is called after the heading, label or
+  // sentence around it: "Mehr zu: Deine Unterlagen" instead of many times "Mehr dazu".
+  document.querySelectorAll(".info-i-knopf[data-name-auto]").forEach(function (k) {
+    var info = k.parentNode;
+    var um = info.parentNode && info.parentNode.closest("h1, h2, h3, h4, legend, label, summary, th, dt, p, li");
+    if (!um) return;
+    var kopie = um.cloneNode(true);
+    kopie.querySelectorAll(".info-i, input, select, textarea, button").forEach(function (x) { x.remove(); });
+    var worte = kopie.textContent.replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F]/gu, "").replace(/\s+/g, " ").trim().replace(/[:.!?]+$/, "").split(" ");
+    if (!worte[0]) return;
+    var name = worte.slice(0, 6).join(" ") + (worte.length > 6 ? " …" : "");
+    k.setAttribute("aria-label", "Mehr zu: " + name);
+    k.setAttribute("title", "Mehr zu: " + name);
+  });
   function infoText(i) {
     var k = i.querySelector(".info-i-knopf");
     var id = k && k.getAttribute("aria-controls");
