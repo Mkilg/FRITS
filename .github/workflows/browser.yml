@@ -1,6 +1,7 @@
 name: Browser-Version
 
-# Builds FRITS for the browser (browser/build.py), tests it in a real Chromium and, on main,
+# Builds FRITS for the browser (browser/build.py), tests it in a real Chromium (with the real
+# redaction model) and in WebKit (Safari's engine, Mac and iPhone) and, on main,
 # publishes it on GitHub Pages. The page is only the program: every user's data stays in their
 # own browser. Needs once: Settings > Pages > Source: "GitHub Actions".
 on:
@@ -49,7 +50,7 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
-          node tests/e2e.cjs
+          FRITS_E2E_ECHTES_MODELL=1 node tests/e2e.cjs
           NODE_PATH="$PWD/node_modules" node ../minipaket/tests/e2e.cjs dist/mini
         working-directory: browser
         env:
@@ -62,14 +63,79 @@ jobs:
           path: ${{ runner.temp }}/bilder
           retention-days: 7
           if-no-files-found: ignore
+      - name: Gebaute Version für den Safari-Test
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-dist
+          path: browser/dist
+          retention-days: 3
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:
           path: browser/dist
 
+  # The same walk-through in WebKit, the engine of Safari: on Linux and on a Mac (closest to the
+  # real Safari, e.g. it can read iPhone photos), once as a Mac window and once as an iPhone.
+  webkit:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v4
+        with:
+          name: browser-dist
+          path: browser/dist
+      - name: WebKit holen
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps webkit
+        working-directory: browser
+      - name: Die alte Rechnung als iPhone-Foto (HEIC), nur auf dem Mac
+        if: runner.os == 'macOS'
+        run: |
+          sips -s format heic tests/alte-rechnung.png --out "$RUNNER_TEMP/alte-rechnung.heic"
+          echo "FRITS_E2E_HEIC=$RUNNER_TEMP/alte-rechnung.heic" >> "$GITHUB_ENV"
+        working-directory: browser
+      - name: Test in WebKit (wie Safari am Mac)
+        run: node tests/e2e.cjs
+        working-directory: browser
+        env:
+          FRITS_E2E_BROWSER: webkit
+          # Linux: with the real redaction model from Hugging Face; Mac: with the iPhone photo.
+          FRITS_E2E_ECHTES_MODELL: ${{ runner.os == 'Linux' && '1' || '' }}
+          FRITS_E2E_SHOTS: ${{ runner.temp }}/bilder/mac
+      - name: Test in WebKit als iPhone
+        run: node tests/e2e.cjs
+        working-directory: browser
+        env:
+          FRITS_E2E_BROWSER: webkit
+          FRITS_E2E_GERAET: iPhone 13
+          FRITS_E2E_PORT: 8812
+          FRITS_E2E_SHOTS: ${{ runner.temp }}/bilder/iphone
+      - name: Mini-Paket in WebKit
+        run: NODE_PATH="$PWD/node_modules" node ../minipaket/tests/e2e.cjs dist/mini
+        working-directory: browser
+        env:
+          MINI_BROWSER: webkit
+      - name: Bilder vom Safari-Test
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: safari-test-bilder-${{ matrix.os }}
+          path: ${{ runner.temp }}/bilder
+          retention-days: 7
+          if-no-files-found: ignore
+
   deploy:
     if: github.ref == 'refs/heads/main'
-    needs: build
+    needs: [build, webkit]
     runs-on: ubuntu-latest
     permissions:
       pages: write

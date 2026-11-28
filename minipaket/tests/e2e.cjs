@@ -2,7 +2,8 @@
 //   node minipaket/tests/e2e.cjs [ORDNER]      ORDNER: das gebaute Paket, sonst minipaket/
 //   MINI_SHOTS=/pfad  speichert Bildschirmfotos in mehreren Fenstergrößen
 // Prüft: keine Fehler, keine einzige Anfrage ins Netz, Kurs, Spiel, Schloss, Werkbank, Breiten.
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const ENGINE = process.env.MINI_BROWSER || "chromium"; // "webkit" = Safari's engine
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -173,7 +174,8 @@ async function pruefen(browser, basis, art) {
 }
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await playwright[ENGINE].launch();
+  console.log("Browser:", ENGINE);
   try {
     await pruefen(browser, "file://" + ORDNER + "/", "file");
     const s = await server();

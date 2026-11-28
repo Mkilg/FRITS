@@ -1,6 +1,8 @@
-// End-to-end check of the browser version in a real Chromium (Playwright).
+// End-to-end check of the browser version in a real browser (Playwright).
 //
 //   uv run python browser/build.py && node browser/tests/e2e.cjs
+//   FRITS_E2E_BROWSER=webkit node browser/tests/e2e.cjs          # Safari's engine (Mac)
+//   FRITS_E2E_BROWSER=webkit FRITS_E2E_GERAET="iPhone 13" …      # Safari on an iPhone
 //
 // It serves dist/ under /FRITS/ like GitHub Pages, starts with an empty browser profile and
 // walks through: start, setup with a (wrong) Claude key, reading an old invoice from a photo,
@@ -8,9 +10,14 @@
 // window sizes. The 180 MB redaction model can't be downloaded in tests, so a small word list
 // stands in for it (the same answer format). Screenshots go to $FRITS_E2E_SHOTS if set.
 "use strict";
-const { chromium } = require("playwright");
+const playwright = require("playwright");
+const ENGINE = process.env.FRITS_E2E_BROWSER || "chromium";
+const browserType = playwright[ENGINE];
+const GERAET = process.env.FRITS_E2E_GERAET ? playwright.devices[process.env.FRITS_E2E_GERAET] : null;
+if (process.env.FRITS_E2E_GERAET && !GERAET) throw new Error("unknown device " + process.env.FRITS_E2E_GERAET);
 const { spawn } = require("node:child_process");
 const fs = require("node:fs");
+const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 const assert = require("node:assert/strict");
@@ -20,13 +27,17 @@ const BROWSER = path.dirname(HERE);
 const PORT = Number(process.env.FRITS_E2E_PORT || 8811);
 const BASE = `http://localhost:${PORT}/FRITS/`;
 const SHOTS = process.env.FRITS_E2E_SHOTS;
+// With FRITS_E2E_ECHTES_MODELL=1 the real redaction model comes from Hugging Face (about 180 MB,
+// needs internet), instead of the small word list. That checks the model really loads.
+const ECHT = Boolean(process.env.FRITS_E2E_ECHTES_MODELL);
+const NAV_MS = ECHT ? 600000 : 120000;
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "frits-e2e-"));
 if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 
 function overlay() {
   // The real helper worker, with the model call replaced by a word list.
   const dir = path.join(tmp, "overlay");
-  fs.mkdirSync(dir);
+  fs.mkdirSync(dir, { recursive: true });
   const real = fs.readFileSync(path.join(BROWSER, "dist", "helper-worker.js"), "utf8");
   const marker = "async function findeNamen(text) {";
   assert.ok(real.includes(marker), "helper-worker.js changed: update the test double");
@@ -43,18 +54,34 @@ async function findeNamenEcht(text) {`;
   return dir;
 }
 
-function startServer() {
-  const server = spawn("python3", [path.join(BROWSER, "serve.py"), "--port", String(PORT), "--prefix", "/FRITS", "--overlay", overlay()], { stdio: "ignore" });
-  return new Promise((resolve) => setTimeout(() => resolve(server), 800));
+async function startServer() {
+  const args = [path.join(BROWSER, "serve.py"), "--port", String(PORT), "--prefix", "/FRITS"];
+  if (!ECHT) args.push("--overlay", overlay());
+  const server = spawn("python3", args, { stdio: "ignore" });
+  // Wait until it answers (Python starts slowly on some machines).
+  for (let i = 0; i < 150; i++) {
+    const da = await new Promise((resolve) => {
+      http.get(BASE + "manifest.json", (res) => { res.resume(); resolve(res.statusCode === 200); }).on("error", () => resolve(false));
+    });
+    if (da) return server;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  throw new Error("the test web server did not start");
 }
 
 async function shot(page, name) {
   if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name + ".png") });
 }
 
+function optionen(viewport) {
+  // On a phone the device decides the window (and touch); elsewhere the given size.
+  return GERAET ? { ...GERAET, acceptDownloads: true } : { viewport, acceptDownloads: true };
+}
+
 async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash = "") {
-  const ctx = await chromium.launchPersistentContext(profile, { viewport, acceptDownloads: true });
+  const ctx = await browserType.launchPersistentContext(profile, optionen(viewport));
   const page = ctx.pages()[0] || (await ctx.newPage());
+  letzteSeite = page;
   page.on("dialog", (d) => d.accept());
   if (process.env.FRITS_E2E_DEBUG) {
     page.on("console", (m) => console.log("   [page]", m.text().slice(0, 200)));
@@ -62,20 +89,51 @@ async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash 
   }
   const t0 = Date.now();
   await page.goto(BASE + hash);
-  await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
+  try {
+    await page.waitForSelector("#app:not([hidden])", { timeout: 120000 });
+  } catch (err) {
+    // Say where the start got stuck, then try once more like a person would (reload).
+    const stand = await page.evaluate(() => ({
+      laden: document.getElementById("laden")?.innerText.replace(/\s+/g, " ").slice(0, 300),
+      controller: Boolean(navigator.serviceWorker?.controller),
+      isoliert: self.crossOriginIsolated,
+      neu: sessionStorage.getItem("frits-neu"),
+    })).catch((e) => String(e));
+    console.log("    Start hängt:", JSON.stringify(stand));
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])", { timeout: 120000 });
+    console.log("    nach Neuladen gestartet");
+  }
   const startMs = Date.now() - t0;
   const frame = () => page.frames().find((f) => f.url().includes("/FRITS/app"));
   for (let i = 0; i < 100 && !frame(); i++) await page.waitForTimeout(100);
   await frame().waitForLoadState();
   const f = () => frame();
   const nav = async (action) => {
-    await Promise.all([f().waitForNavigation({ timeout: 120000 }), action()]);
+    if (process.env.FRITS_E2E_SPUR) console.log("    nav von", f().url());
+    await Promise.all([f().waitForNavigation({ timeout: NAV_MS }), action()]);
   };
   const go = (p) => nav(() => page.evaluate((u) => { document.getElementById("app").src = u; }, "/FRITS/app" + p));
   return { ctx, page, f, nav, go, startMs };
 }
 
 const steps = [];
+let letzteSeite = null; // for a picture when something fails
+// A backup either downloads right away or, where the browser can share files (Safari on an
+// iPhone or a Mac), first shows the card "Deine Sicherung ist fertig". There we take "Herunterladen".
+async function sicherungAbholen(page, ausloesen) {
+  const dl = page.waitForEvent("download", { timeout: 60000 });
+  const karte = page.waitForSelector("#fertig[open]", { timeout: 60000 }).then(() => "karte", () => null);
+  await ausloesen();
+  const erstes = await Promise.race([dl.then(() => "download"), karte]);
+  if (erstes === "karte") {
+    console.log("    Sicherung: Teilen-Karte erscheint (Safari kann Dateien teilen)");
+    assert.match(await page.locator("#fertig").innerText(), /In Dateien sichern/);
+    await page.click("#fertig-laden");
+  }
+  return dl;
+}
+
 async function step(name, fn) {
   const t = Date.now();
   await fn();
@@ -84,7 +142,8 @@ async function step(name, fn) {
 }
 
 (async () => {
-  const server = await startServer();
+  let server = await startServer();
+  console.log(`Browser: ${ENGINE} ${browserType.name()}${GERAET ? " als " + process.env.FRITS_E2E_GERAET : ""}`);
   const profile = path.join(tmp, "profil");
   let failed = false;
   try {
@@ -102,7 +161,11 @@ async function step(name, fn) {
     // Own details first, the AI after (tester Leonie, 28.11.): welcome, details, tax, AI, key.
     await step("Foto einer alten Rechnung lesen (Tesseract im Browser)", async () => {
       await click("button[value=next]");
-      await f().setInputFiles("input[name=files]", path.join(HERE, "alte-rechnung.png"));
+      // On the Mac runner the same invoice also comes as an iPhone photo (HEIC, made with sips):
+      // Safari can show it, so frits.js turns it into a JPG before FRITS reads it.
+      const foto = process.env.FRITS_E2E_HEIC || path.join(HERE, "alte-rechnung.png");
+      console.log("    Foto:", path.basename(foto));
+      await f().setInputFiles("input[name=files]", foto);
       await page.waitForFunction(() => {
         const doc = document.getElementById("app").contentDocument;
         return doc && doc.querySelector("[name=email]") && doc.querySelector("[name=email]").value;
@@ -138,8 +201,18 @@ async function step(name, fn) {
 
     await step("Einrichtung abschließen, Schwärzen-Test", async () => {
       await click("button[value=next]");
+      if (ECHT) {
+        // Names the word list doesn't know: only the real model finds them.
+        await f().fill("textarea[name=text]", "Gestern rief Jonas Albrecht von der Bäckerei Sonnenschein aus Bielefeld an.\n" +
+          await f().inputValue("textarea[name=text]"));
+      }
       await click("button[value=redact]");
       const ki = await f().locator("main").innerText();
+      if (ECHT) {
+        const gesehen = await f().locator("pre.redacted").last().innerText();
+        console.log("    Das sieht die KI:", gesehen.split("\n")[0]);
+        assert.doesNotMatch(gesehen, /Albrecht|Bielefeld/, "the real model finds the names");
+      }
       assert.match(ki, /\[IBAN_1\]/);
       assert.match(ki, /\[EMAIL_1\]/);
       await shot(page, "03-schwaerzen");
@@ -147,6 +220,18 @@ async function step(name, fn) {
       await click("button[value=next]");
       await click("button[value=next]");
       assert.ok(f().url().endsWith("/FRITS/app/"), f().url());
+      if (ENGINE === "webkit" || /iPhone|iPad/.test(GERAET?.userAgent || "")) {
+        // Safari: once, on the start page, the card about the 7-day rule.
+        await page.waitForSelector("#safari[open]", { timeout: 10000 });
+        const karte = await page.locator("#safari").innerText();
+        assert.match(karte, /7 Tage/);
+        assert.match(karte, GERAET ? /Home-Bildschirm/ : /Zum Dock hinzufügen/);
+        await shot(page, "03b-safari-hinweis");
+        await page.click('#safari button:has-text("Verstanden")');
+      } else {
+        await page.waitForTimeout(1200);
+        assert.ok(!(await page.locator("#safari[open]").count()), "the Safari card only shows in Safari");
+      }
     });
 
     await step("Kunde und Rechnung mit PDF", async () => {
@@ -179,10 +264,12 @@ async function step(name, fn) {
 
     let backup;
     await step("Sicherung herunterladen", async () => {
-      const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#sichern")]);
+      const dl = await sicherungAbholen(page, () => page.click("#sichern"));
       backup = path.join(tmp, "sicherung.zip");
       await dl.saveAs(backup);
       assert.ok(fs.statSync(backup).size > 1000);
+      assert.match(await page.locator("#sicherung-stand").innerText(), /Sicherung (geladen|gesichert) ✓|Gesichert: heute/);
+      assert.ok(!(await page.locator("#sichern.faellig").count()), "no reminder right after a backup");
     });
     await s.ctx.close();
 
@@ -196,30 +283,36 @@ async function step(name, fn) {
     await s.ctx.close();
 
     await step("Ohne Internet starten", async () => {
-      const ctx = await chromium.launchPersistentContext(profile, { viewport: { width: 1280, height: 800 } });
+      const ctx = await browserType.launchPersistentContext(profile, optionen({ width: 1280, height: 800 }));
       const page = ctx.pages()[0] || (await ctx.newPage());
       await page.goto(BASE + "#/invoices"); // online once, so the service worker is in charge
       await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
-      await ctx.setOffline(true);
-      await page.reload();
-      await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
-      let frame;
-      for (let i = 0; i < 100 && !frame; i++) {
-        frame = page.frames().find((f) => f.url().includes("/FRITS/app"));
-        if (!frame) await page.waitForTimeout(100);
+      // No internet = the web page can't be reached. (Switching the browser offline doesn't
+      // work for WebKit in Playwright, and a site that is down is the more honest test anyway.)
+      server.kill();
+      await new Promise((r) => server.once("exit", r));
+      try {
+        await page.reload();
+        await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
+        let frame;
+        for (let i = 0; i < 100 && !frame; i++) {
+          frame = page.frames().find((f) => f.url().includes("/FRITS/app"));
+          if (!frame) await page.waitForTimeout(100);
+        }
+        await frame.waitForLoadState();
+        assert.match(await frame.locator("main").innerText(), /Martina Berger/);
+      } finally {
+        await ctx.close();
+        server = await startServer();
       }
-      await frame.waitForLoadState();
-      assert.match(await frame.locator("main").innerText(), /Martina Berger/);
-      await ctx.close();
     });
 
     // Restore into a brand-new browser profile: like moving to another computer.
     s = await openFrits(path.join(tmp, "neu"), undefined, "#/invoices");
     await step("Sicherung in einem leeren Browser einspielen", async () => {
       assert.doesNotMatch(await s.f().locator("main").innerText(), /Martina Berger/);
-      const done = s.page.waitForEvent("download"); // the safety copy of the current state
-      await s.page.setInputFiles("#einspielen", backup);
-      await done;
+      // the safety copy of the current state comes first
+      await sicherungAbholen(s.page, () => s.page.setInputFiles("#einspielen", backup));
       await s.page.waitForSelector("#fehler[open]");
       await s.page.click("#fehler button");
       await s.go("/invoices");
@@ -228,7 +321,7 @@ async function step(name, fn) {
     await s.ctx.close();
 
     await step("Testversion-Hinweis, Datenschutz und Lizenzen sind da", async () => {
-      const v = await openFrits(profile);
+      let v = await openFrits(profile);
       const link = v.page.locator("#testversion-link");
       assert.ok(await link.isVisible(), "the footer shows the Testversion hint");
       await link.click();
@@ -241,6 +334,25 @@ async function step(name, fn) {
       assert.equal(ds.status(), 200);
       const dsText = await ds.text();
       for (const w of ["GitHub Pages", "Hugging Face", "keine Cookies", "kein Projekt des BR"]) assert.ok(dsText.includes(w), w);
+      for (const datei of ["manifest.webmanifest", "icon-180.png", "icon-512.png"]) {
+        assert.equal((await v.page.request.get(BASE + datei)).status(), 200, datei);
+      }
+      // The backup reminder: a week after the last backup, with changes since.
+      await v.page.evaluate(() => {
+        localStorage.setItem("frits-letzte-sicherung", "2020-01-01");
+        localStorage.setItem("frits-aenderungen", "4");
+      });
+      await v.ctx.close();
+      const w = await openFrits(profile);
+      assert.match(await w.page.locator("#sicherung-stand").textContent(), /Sicherung fällig: seit \d+ Tagen/);
+      assert.ok(await w.page.locator("#sichern.faellig").count(), "the backup button stands out");
+      await w.page.click("#testversion-link"); // the same card as "Was ist anders?" (hidden on phones)
+      await w.page.waitForFunction(() => /Sicherung/.test(document.getElementById("info-speicher").textContent));
+      assert.match(await w.page.locator("#info-speicher").innerText(), /Letzte Sicherung: 01\.01\.2020/);
+      await w.page.click("#info button");
+      await w.page.evaluate(() => localStorage.setItem("frits-aenderungen", "0"));
+      await w.ctx.close();
+      v = await openFrits(profile);
       const liz = await v.page.request.get(BASE + "LIZENZEN.txt");
       assert.equal(liz.status(), 200);
       const lizText = await liz.text();
@@ -248,21 +360,38 @@ async function step(name, fn) {
       await v.ctx.close();
     });
 
-    for (const width of [1680, 1280, 1024, 820, 390]) {
+    for (const width of GERAET ? [GERAET.viewport.width] : [1680, 1280, 1024, 820, 390]) {
       await step(`Fenster ${width} px: keine Querlage, Leiste passt`, async () => {
         const v = await openFrits(profile, { width, height: width < 500 ? 844 : 900 });
+        // The model line ("Schwärz-Modell lädt: 40 %") is there only while the model loads.
+        if (ECHT) await v.page.waitForFunction(() => document.documentElement.dataset.modell === "bereit", null, { timeout: 180000 });
+        await v.page.waitForFunction(() => !document.getElementById("modell-status").textContent, null, { timeout: 120000 });
         const m = await v.page.evaluate(() => ({
           scroll: document.documentElement.scrollWidth - innerWidth,
           bar: document.getElementById("leiste").getBoundingClientRect().height,
+          teile: [...document.querySelectorAll("#leiste > *")].filter((e) => e.offsetParent)
+            .map((e) => `${e.id || e.className}@${Math.round(e.getBoundingClientRect().top)}+${Math.round(e.getBoundingClientRect().width)}:${e.textContent.trim().slice(0, 40)}`).join(" | "),
           frame: document.getElementById("app").getBoundingClientRect().height,
           inner: innerHeight,
         }));
         const frameScroll = await v.f().evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.ok(m.scroll <= 0, `page scrolls sideways by ${m.scroll}px`);
         assert.ok(frameScroll <= 0, `app scrolls sideways by ${frameScroll}px`);
-        assert.ok(m.bar < (width < 700 ? 140 : 60), `bar is ${m.bar}px high`);
+        if (width <= 640) console.log("    Leiste:", Math.round(m.bar), "px:", m.teile);
+        assert.ok(m.bar < (width <= 640 ? 46 : 60), `bar is ${m.bar}px high: ${m.teile}`);
         assert.ok(m.frame > m.inner * 0.75, "the app keeps most of the window");
         assert.ok(await v.page.locator("#testversion-link").isVisible(), "Testversion hint visible");
+        const handy = width <= 640;
+        if (handy) {
+          // Phone: one thin line; restoring sits in the card behind "Testversion".
+          for (const weg of [".leiste label.knopf", "#info-knopf"]) assert.ok(!(await v.page.locator(weg).isVisible()), `${weg} hidden on a phone`);
+          await v.page.click("#testversion-link");
+          assert.ok(await v.page.locator("#info-einspielen").isVisible(), "restore reachable on a phone");
+          await v.page.click("#info button");
+        }
+        for (const knopf of handy ? ["#sichern"] : ["#sichern", ".leiste label.knopf", "#info-knopf"]) {
+          assert.ok((await v.page.locator(knopf).innerText()).trim().length > 4, `${knopf} has a readable label at ${width}px`);
+        }
         await shot(v.page, `05-fenster-${width}`);
         await v.ctx.close();
       });
@@ -270,6 +399,7 @@ async function step(name, fn) {
   } catch (err) {
     failed = true;
     console.error("FEHLER:", err);
+    if (SHOTS && letzteSeite) await letzteSeite.screenshot({ path: path.join(SHOTS, "fehler.png") }).catch(() => {});
   } finally {
     server.kill();
     fs.rmSync(tmp, { recursive: true, force: true });

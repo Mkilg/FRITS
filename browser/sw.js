@@ -61,7 +61,9 @@ async function findShell() {
   const windows = await self.clients.matchAll({ type: "window" });
   for (const client of windows) {
     const url = new URL(client.url);
-    if (client.frameType === "top-level" && (url.href.split("#")[0] === BASE || url.href.split("#")[0] === BASE + "index.html")) {
+    // Safari may not say what kind of window it is: then ask every FRITS page.
+    const oben = !client.frameType || client.frameType === "top-level";
+    if (oben && (url.href.split("#")[0] === BASE || url.href.split("#")[0] === BASE + "index.html")) {
       const answer = await ask(client, { type: "bist-du-frits" }, 1500).catch(() => null);
       if (answer && answer.ja) {
         shellId = client.id;

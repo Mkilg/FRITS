@@ -7,6 +7,7 @@ export const MODELL = "Xenova/bert-base-multilingual-cased-ner-hrl"; // PER, ORG
 const CHUNK = 800; // characters per model call; the model reads at most 512 word pieces
 
 let base, ctl, data, ner = null, nerLaden = null, tesseract = null;
+let geraet = { modellAus: false, handy: false, safari: false };
 const encoder = new TextEncoder();
 
 function antworte(objekt) {
@@ -24,14 +25,20 @@ function modellMeldung(status, anteil = 0) {
 
 async function ladeModell() {
   if (ner) return ner;
+  if (geraet.modellAus) {
+    throw new Error("Das Schwärz-Modell ist für dieses Gerät zu groß. Ohne Modell schickt FRITS nichts an eine KI.");
+  }
   if (!nerLaden) {
     nerLaden = (async () => {
       const { pipeline, env } = await import("./vendor/transformers/transformers.web.min.js");
       env.allowLocalModels = false;
       env.useBrowserCache = true; // downloaded once, then kept by the browser
+      // Safari: one thread. Each extra thread is a worker inside this worker, which Safari handles
+      // badly under the isolation headers, and on an iPhone every thread costs memory too.
+      if (geraet.safari || geraet.handy) env.backends.onnx.wasm.numThreads = 1;
       env.backends.onnx.wasm.wasmPaths = {
-        mjs: base + "vendor/ort/ort-wasm-simd-threaded.jsep.mjs",
-        wasm: base + "vendor/ort/ort-wasm-simd-threaded.jsep.wasm",
+        mjs: base + "vendor/ort/ort-wasm-simd-threaded.mjs",
+        wasm: base + "vendor/ort/ort-wasm-simd-threaded.wasm",
       };
       const geladen = {};
       const p = await pipeline("token-classification", MODELL, {
@@ -155,6 +162,7 @@ if (imWorker) self.onmessage = (event) => {
   const m = event.data;
   if (m.type === "start") {
     ({ base, ctl, data } = m);
+    geraet = { modellAus: Boolean(m.modellAus), handy: Boolean(m.handy), safari: Boolean(m.safari) };
     m.port.onmessage = (e) => auftrag(e.data);
   } else if (m.type === "modell-vorladen") {
     ladeModell().catch(() => {});

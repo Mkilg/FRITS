@@ -8,6 +8,9 @@ program; every person's invoices, customers and receipts stay in their own brows
 uv run python browser/build.py --serve      # build into browser/dist/, open http://localhost:8800/
 node --test browser/tests/*.test.mjs        # quick tests, no browser
 node browser/tests/e2e.cjs                  # full walk-through in Chromium (needs Playwright)
+FRITS_E2E_BROWSER=webkit node browser/tests/e2e.cjs                         # Safari's engine
+FRITS_E2E_BROWSER=webkit FRITS_E2E_GERAET="iPhone 13" node browser/tests/e2e.cjs  # as an iPhone
+FRITS_E2E_ECHTES_MODELL=1 node browser/tests/e2e.cjs  # with the real model (needs huggingface.co)
 ```
 
 On `main`, the workflow `Browser-Version` builds, tests and publishes it on GitHub Pages.
@@ -20,7 +23,7 @@ index.html + shell.js   the page: loading screen, the app frame, backup buttons
    ├─ py-worker.js       Pyodide + FRITS (frits.browser.runtime). Files in IndexedDB (/frits),
    │                     the AI key in a separate store (/frits-geheim, never in a backup)
    └─ helper-worker.js   the two things Python can't do here: the NER model for redaction
-                         (transformers.js) and text from photos (tesseract.js)
+                         (transformers.js + onnxruntime-web, WebAssembly) and text from photos (tesseract.js)
 sw.js                    the service worker: every request of the app frame (…/app/…) goes to
                          FRITS in this tab instead of the network; adds the isolation headers
 ```
@@ -63,3 +66,25 @@ the Mac app without its model.
 `build.py` pins the Pyodide release; pure-Python wheels come from PyPI in the versions of
 `uv.lock`; compiled ones (pydantic-core, lxml, Pillow, …) from the Pyodide release; JavaScript
 parts from `package-lock.json`. Nothing is loaded from a CDN at run time except the model.
+
+## Safari and iPhone
+
+GitHub runs the walk-through in WebKit on Linux and on a Mac, as a Mac window and as an iPhone.
+What the browser version does for Safari:
+
+- **7-day rule.** Safari deletes a site's storage after 7 days without a visit (not for a site
+  added to the Home Screen or Dock, which has its own storage). FRITS asks for persistent
+  storage, shows a one-time card about it in Safari, and reminds about a backup in the bar a
+  week after the last one (`erinnerung.js`). On an iPhone the finished backup goes through the
+  share sheet ("In Dateien sichern"), because downloads from Home Screen apps can get lost.
+- **iPhone photos (HEIC).** Pyodide can't decode HEIC, Safari can: `frits.js` turns them into a
+  JPG (at most 3000 px) before upload, only in the browser version.
+- **Memory.** No model preload on phones; ONNX Runtime with one thread in Safari; if loading the
+  model breaks off twice in a row on a phone (iOS reloads a tab that uses too much memory), the
+  model stays off there and the bar offers "Nochmal versuchen".
+- **No JSPI.** AI calls use a synchronous XMLHttpRequest and `time.sleep` uses `Atomics.wait`
+  (`runtime._plain_requests`, `_plain_sleep`). Pyodide's JSPI versions crashed for good when the
+  user agent said Safari.
+- **ONNX Runtime link.** `transformers.web.min.js` imports `onnxruntime-web/webgpu`, which a
+  browser can't resolve; `build.py` points it at `vendor/ort/ort.wasm.min.mjs` and fails the build
+  if any such import is left.

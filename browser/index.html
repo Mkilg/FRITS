@@ -2,7 +2,14 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f1e4c8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FRITS">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
 <title>FRITS im Browser</title>
 <meta name="description" content="FRITS ohne Installation: läuft ganz in deinem Browser, deine Daten bleiben auf deinem Gerät.">
 <link rel="icon" href="fry.svg">
@@ -25,13 +32,14 @@
 
 <footer id="leiste" class="leiste" hidden>
   <span class="ort" title="Deine Rechnungen, Kunden und Belege liegen nur in diesem Browser auf diesem Gerät.">
-    <span aria-hidden="true">🔒</span> Im Browser · <span id="speicher-status">gespeichert</span>
+    <span aria-hidden="true">🔒</span> <span class="ort-lang">Im Browser · </span><span id="speicher-status">gespeichert</span>
   </span>
+  <span id="sicherung-stand" class="stand" title="Die Daten liegen nur in diesem Browser. Eine Sicherung (ZIP) bewahrt sie auf, falls der Browser sie löscht."></span>
   <span class="testversion-kurz" title="Ein experimentelles, privates Projekt. Keine Steuer-, Rechts- oder Finanzberatung: Prüf alle Zahlen selbst."><a href="#" id="testversion-link">Testversion<span class="tv-lang"> · keine Steuerberatung</span></a></span>
   <span id="modell-status" class="modell"></span>
   <span class="knoepfe">
-    <button type="button" id="sichern">Sicherung <span class="lang">herunterladen</span><span class="kurz">laden</span></button>
-    <label class="knopf"><span class="lang">Sicherung einspielen</span><span class="kurz">Einspielen</span><input type="file" id="einspielen" accept=".zip" hidden></label>
+    <button type="button" id="sichern"><span class="nicht-handy">Sicherung <span class="lang">herunterladen</span><span class="kurz">laden</span></span><span class="handy">Sichern</span></button>
+    <label class="knopf"><span class="lang">Sicherung einspielen</span><span class="kurz">Einspielen</span><input type="file" id="einspielen" accept=".zip,application/zip,application/x-zip-compressed" hidden></label>
     <button type="button" id="info-knopf" aria-haspopup="dialog">Was ist anders?</button>
   </span>
 </footer>
@@ -47,7 +55,13 @@
     <li><b>Wo liegen meine Daten?</b> Im Speicher dieses Browsers auf diesem Gerät. Ein anderer
       Browser oder ein anderes Gerät sieht sie nicht.</li>
     <li><b>Sicherung ist Pflicht.</b> Wenn du die Browserdaten löschst, sind deine Rechnungen weg.
-      Lade regelmäßig eine Sicherung herunter (unten links), zum Beispiel jeden Freitag.</li>
+      Lade regelmäßig eine Sicherung herunter (Knopf „Sicherung“ bzw. „Sichern“ unten rechts), zum Beispiel jeden Freitag. FRITS
+      erinnert dich, wenn eine Woche lang nichts gesichert wurde.</li>
+    <li><b>Wie sicher ist der Speicher hier?</b> <span id="info-speicher">…</span></li>
+    <li class="nur-safari"><b>Safari und iPhone:</b> Safari löscht die Daten einer Webseite, die du 7 Tage lang nicht
+      öffnest. Als App auf dem Home-Bildschirm (iPhone: Teilen › Zum Home-Bildschirm) oder im Dock
+      (Mac: Ablage › Zum Dock hinzufügen) gilt das nicht. Die App hat aber ihren eigenen Speicher:
+      Sicherung hier herunterladen und in der App einspielen.</li>
     <li><b>Was geht ins Internet?</b> Nur der schon geschwärzte Text an die KI, die du gewählt
       hast, mit deinem eigenen Schlüssel. Einmalig lädt dein Browser das Schwärz-Modell
       (ca. 180 MB) von Hugging Face (USA), wenn FRITS zum ersten Mal schwärzt. Dabei sieht
@@ -57,7 +71,40 @@
   </ul>
   <p class="klein"><a href="datenschutz.html" target="_blank" rel="noopener">Datenschutz</a> ·
     <a href="LIZENZEN.txt" target="_blank" rel="noopener">Lizenzen der mitgelieferten Programme</a></p>
-  <form method="dialog"><button>Alles klar</button></form>
+  <form method="dialog" class="reihe"><button>Alles klar</button>
+    <button type="button" id="info-einspielen" class="leise">Sicherung einspielen …</button></form>
+</dialog>
+
+<dialog id="safari" aria-labelledby="safari-titel">
+  <h2 id="safari-titel">Safari räumt nach 7 Tagen auf</h2>
+  <p>Safari löscht alles, was eine Webseite gespeichert hat, wenn du sie <b>7 Tage lang nicht
+    öffnest</b>. Bei FRITS wären das deine Rechnungen, Kunden und Belege. So bleiben sie sicher:</p>
+  <ol>
+    <li><b>Jede Woche eine Sicherung herunterladen.</b> Die ZIP-Datei liegt dann
+      <span class="nur-ios">in der Dateien-App</span><span class="nur-mac">in deinem Download-Ordner</span>
+      und bleibt dort. FRITS erinnert dich unten in der Leiste.</li>
+    <li><span class="nur-ios"><b>Oder FRITS auf den Home-Bildschirm legen:</b> Teilen-Knopf
+      (Quadrat mit Pfeil nach oben) › „Zum Home-Bildschirm“.</span><span class="nur-mac"><b>Oder FRITS
+      ins Dock legen:</b> in Safari oben „Ablage“ › „Zum Dock hinzufügen“.</span> Als App gilt die
+      7-Tage-Regel nicht. Die App hat aber einen eigenen Speicher: Sicherung hier herunterladen und
+      dort einspielen.</li>
+  </ol>
+  <form method="dialog" class="reihe">
+    <button type="button" id="safari-sichern">Jetzt Sicherung herunterladen</button>
+    <button class="leise">Verstanden</button>
+  </form>
+</dialog>
+
+<dialog id="fertig" aria-labelledby="fertig-titel">
+  <h2 id="fertig-titel">Deine Sicherung ist fertig</h2>
+  <p><b id="fertig-name"></b></p>
+  <p>Am besten in die Dateien-App, zum Beispiel in iCloud Drive. Dort bleibt sie, auch wenn der
+    Browser seine Daten löscht.</p>
+  <div class="reihe">
+    <button type="button" id="fertig-teilen">In Dateien sichern …</button>
+    <button type="button" id="fertig-laden" class="leise">Herunterladen</button>
+    <button type="button" id="fertig-weiter" class="leise" hidden>Ohne Sicherung weiter</button>
+  </div>
 </dialog>
 
 <dialog id="fehler">

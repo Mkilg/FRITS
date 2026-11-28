@@ -47,18 +47,22 @@ def install_shims(services=None) -> None:
     sys.modules["pytesseract"] = _pytesseract_module()
     sys.modules.setdefault("pi_heif", _no_heic_module())
     _claude_from_the_browser()
+    _plain_requests()
+    _plain_sleep()
 
 
 def _no_heic_module() -> types.ModuleType:
-    """iPhone photos (HEIC) need a decoder Pyodide doesn't ship. Say so instead of crashing."""
+    """iPhone photos (HEIC) need a decoder Pyodide doesn't ship. Safari can decode them, so
+    frits.js turns them into JPG before upload there; other browsers get this message."""
     mod = types.ModuleType("pi_heif")
 
     def register_heif_opener() -> None:
         from frits.ingest import IngestError
 
         raise IngestError(
-            "HEIC-Fotos (vom iPhone) kann FRITS im Browser noch nicht lesen. Speichere das Foto "
-            "als JPG (in Fotos: Exportieren) oder mach ein Bildschirmfoto davon."
+            "HEIC-Fotos (vom iPhone) kann dieser Browser nicht lesen. In Safari klappt es: "
+            "Dort macht FRITS vorher ein JPG daraus. Oder speichere das Foto als JPG (in Fotos: "
+            "Exportieren) oder mach ein Bildschirmfoto davon."
         )
 
     mod.register_heif_opener = register_heif_opener
@@ -78,6 +82,39 @@ def _claude_from_the_browser() -> None:
         original(self, *args, default_headers=headers, **kwargs)
 
     anthropic.Anthropic.__init__ = init
+
+
+def _plain_requests() -> None:
+    """AI calls go out as a plain synchronous XMLHttpRequest, which every browser allows in a
+    worker. The newer way (JSPI, "suspend Python until the promise resolves") crashed Pyodide
+    for good when the page said it was Safari ("SuspendError: trying to suspend JS frames"):
+    the KI-Verbindungstest on an iPhone killed FRITS until the next reload."""
+    try:
+        import httpx2_jsfetch
+    except ImportError:
+        return
+    httpx2_jsfetch.can_run_sync = lambda: False
+
+
+def _plain_sleep() -> None:
+    """time.sleep (the AI clients wait between retries) blocks the worker with Atomics.wait.
+    Pyodide's own sleep may suspend via JSPI, which crashes it for good when the page says it is
+    Safari ("SuspendError: trying to suspend JS frames")."""
+    import time
+
+    try:
+        import js
+    except ImportError:  # not in a browser
+        return
+    if not getattr(js, "crossOriginIsolated", False):  # no shared memory: keep Pyodide's sleep
+        return
+    flag = js.Int32Array.new(js.SharedArrayBuffer.new(4))
+
+    def sleep(seconds: float) -> None:
+        if seconds > 0:
+            js.Atomics.wait(flag, 0, 0, float(seconds) * 1000)
+
+    time.sleep = sleep
 
 
 def _no_threads() -> None:
