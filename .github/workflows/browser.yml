@@ -96,6 +96,12 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps webkit
         working-directory: browser
+      - name: Die alte Rechnung als iPhone-Foto (HEIC), nur auf dem Mac
+        if: runner.os == 'macOS'
+        run: |
+          sips -s format heic tests/alte-rechnung.png --out "$RUNNER_TEMP/alte-rechnung.heic"
+          echo "FRITS_E2E_HEIC=$RUNNER_TEMP/alte-rechnung.heic" >> "$GITHUB_ENV"
+        working-directory: browser
       - name: Test in WebKit (wie Safari am Mac)
         run: node tests/e2e.cjs
         working-directory: browser

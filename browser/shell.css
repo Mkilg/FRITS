@@ -29,11 +29,15 @@ h1, h2 { font-family: var(--schrift); color: var(--eiche-tief); }
 
 .leiste {
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
-  padding: 6px 16px; background: var(--papier); border-top: 1px solid var(--linie);
+  padding: 6px max(16px, env(safe-area-inset-right)) max(6px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: var(--papier); border-top: 1px solid var(--linie);
   font-size: 0.85rem; color: var(--leise);
 }
 .leiste .ort { white-space: nowrap; }
-.leiste .modell:empty { display: none; }
+.leiste .modell:empty, .leiste .stand:empty { display: none; }
+.leiste .stand { white-space: nowrap; }
+.leiste #sichern.faellig { background: var(--ocker); border-color: var(--ocker-dunkel); color: var(--eiche-tief); font-weight: 600; }
+.leiste .modell button { font-size: inherit; min-height: 28px; padding: 2px 8px; }
 .leiste .testversion-kurz a { color: var(--ocker-dunkel); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .leiste .testversion-kurz a:hover { text-decoration: underline; }
 @media (max-width: 1100px) {
@@ -72,3 +76,13 @@ dialog button {
   font: inherit; padding: 8px 16px; border-radius: 4px; border: 1px solid var(--ocker-dunkel);
   background: var(--ocker); color: var(--eiche-tief); cursor: pointer; min-height: 44px;
 }
+
+/* Safari and iPhone: the card about the 7-day rule, the finished backup. */
+dialog ol { padding-left: 1.3rem; }
+dialog .reihe { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 1rem; }
+dialog button.leise { background: var(--creme); border-color: var(--linie); }
+.nur-ios { display: none; }
+.ios .nur-ios { display: inline; }
+.ios .nur-mac { display: none; }
+/* iPhone: Safari must not enlarge the text of the bar on its own when the phone is turned. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }

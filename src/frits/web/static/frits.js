@@ -95,6 +95,57 @@
     if (input) { input.value = b.getAttribute("data-fill"); input.focus(); }
   });
 
+  // ---------- Browser version: iPhone photos (HEIC) ----------
+  // FRITS in the browser can't read HEIC itself, but Safari can show it. So the photo becomes a
+  // JPG on this device before it goes to FRITS (nothing leaves the device for that). Very big
+  // photos get smaller on the way: an iPhone can't draw more than about 16 megapixels, and text
+  // recognition needs far less. Browsers that can't show HEIC hand it on as it is; FRITS then
+  // says what to do. The Mac app reads HEIC itself and keeps the original.
+  var imBrowser = document.documentElement.hasAttribute("data-im-browser");
+  var HEIC_KANTE = 3000;
+  function istHeic(f) { return /\.(heic|heif)$/i.test(f.name || "") || /^image\/hei[cf]/i.test(f.type || ""); }
+  function alsJpeg(file) {
+    return new Promise(function (resolve) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      function fertig(ergebnis) { URL.revokeObjectURL(url); resolve(ergebnis); }
+      img.onload = function () {
+        try {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          var f = Math.min(1, HEIC_KANTE / Math.max(w, h));
+          var c = document.createElement("canvas");
+          c.width = Math.round(w * f);
+          c.height = Math.round(h * f);
+          c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            if (!blob) return fertig(file);
+            var name = (file.name || "foto").replace(/\.(heic|heif)$/i, "") + ".jpg";
+            fertig(new File([blob], name, { type: "image/jpeg", lastModified: file.lastModified }));
+          }, "image/jpeg", 0.9);
+        } catch (err) { fertig(file); }
+      };
+      img.onerror = function () { fertig(file); };
+      img.src = url;
+    });
+  }
+  document.addEventListener("change", function (e) {
+    var input = e.target;
+    if (!imBrowser || !input.matches || !input.matches("input[type=file]") || input.hasAttribute("data-heic-fertig")) return;
+    var files = Array.prototype.slice.call(input.files || []);
+    if (!files.some(istHeic)) return;
+    e.stopImmediatePropagation(); // the upload waits until the JPGs are ready
+    Promise.all(files.map(function (f) { return istHeic(f) ? alsJpeg(f) : f; })).then(function (neu) {
+      try {
+        var dt = new DataTransfer();
+        neu.forEach(function (f) { dt.items.add(f); });
+        input.files = dt.files;
+      } catch (err) { /* very old browser: hand on the originals */ }
+      input.setAttribute("data-heic-fertig", "");
+      input.dispatchEvent(new Event("change", { bubbles: true }));
+      input.removeAttribute("data-heic-fertig");
+    });
+  }, true);
+
   // ---------- Einwurf: hand FRITS something without a folder ----------
   // Drag files onto the page, press ⌘V to paste what was copied (photo, PDF, text from a mail),
   // or pick a file. Files are sent right away; text opens in the box first, so Fritz sees what

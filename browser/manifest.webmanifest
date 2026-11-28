@@ -1,0 +1,16 @@
+{
+  "name": "FRITS",
+  "short_name": "FRITS",
+  "description": "Rechnungen, Kunden und Belege, ganz in deinem Browser. Deine Daten bleiben auf deinem Gerät.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1e4c8",
+  "theme_color": "#f1e4c8",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "fry.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}

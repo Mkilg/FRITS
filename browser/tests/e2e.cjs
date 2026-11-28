@@ -32,7 +32,7 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 function overlay() {
   // The real helper worker, with the model call replaced by a word list.
   const dir = path.join(tmp, "overlay");
-  fs.mkdirSync(dir);
+  fs.mkdirSync(dir, { recursive: true });
   const real = fs.readFileSync(path.join(BROWSER, "dist", "helper-worker.js"), "utf8");
   const marker = "async function findeNamen(text) {";
   assert.ok(real.includes(marker), "helper-worker.js changed: update the test double");
@@ -95,7 +95,7 @@ async function step(name, fn) {
 }
 
 (async () => {
-  const server = await startServer();
+  let server = await startServer();
   console.log(`Browser: ${ENGINE} ${browserType.name()}${GERAET ? " als " + process.env.FRITS_E2E_GERAET : ""}`);
   const profile = path.join(tmp, "profil");
   let failed = false;
@@ -128,7 +128,11 @@ async function step(name, fn) {
 
     await step("Foto einer alten Rechnung lesen (Tesseract im Browser)", async () => {
       await click("button[value=next]");
-      await f().setInputFiles("input[name=files]", path.join(HERE, "alte-rechnung.png"));
+      // On the Mac runner the same invoice also comes as an iPhone photo (HEIC, made with sips):
+      // Safari can show it, so frits.js turns it into a JPG before FRITS reads it.
+      const foto = process.env.FRITS_E2E_HEIC || path.join(HERE, "alte-rechnung.png");
+      console.log("    Foto:", path.basename(foto));
+      await f().setInputFiles("input[name=files]", foto);
       await page.waitForFunction(() => {
         const doc = document.getElementById("app").contentDocument;
         return doc && doc.querySelector("[name=email]") && doc.querySelector("[name=email]").value;
@@ -158,6 +162,18 @@ async function step(name, fn) {
       await click("button[value=next]");
       await click("button[value=next]");
       assert.ok(f().url().endsWith("/FRITS/app/"), f().url());
+      if (ENGINE === "webkit") {
+        // Safari: once, on the start page, the card about the 7-day rule.
+        await page.waitForSelector("#safari[open]", { timeout: 10000 });
+        const karte = await page.locator("#safari").innerText();
+        assert.match(karte, /7 Tage/);
+        assert.match(karte, GERAET ? /Home-Bildschirm/ : /Zum Dock hinzufügen/);
+        await shot(page, "03b-safari-hinweis");
+        await page.click('#safari button:has-text("Verstanden")');
+      } else {
+        await page.waitForTimeout(1200);
+        assert.ok(!(await page.locator("#safari[open]").count()), "the Safari card only shows in Safari");
+      }
     });
 
     await step("Kunde und Rechnung mit PDF", async () => {
@@ -194,6 +210,8 @@ async function step(name, fn) {
       backup = path.join(tmp, "sicherung.zip");
       await dl.saveAs(backup);
       assert.ok(fs.statSync(backup).size > 1000);
+      assert.equal(await page.locator("#sicherung-stand").innerText(), "Gesichert: heute");
+      assert.ok(!(await page.locator("#sichern.faellig").count()), "no reminder right after a backup");
     });
     await s.ctx.close();
 
@@ -211,17 +229,24 @@ async function step(name, fn) {
       const page = ctx.pages()[0] || (await ctx.newPage());
       await page.goto(BASE + "#/invoices"); // online once, so the service worker is in charge
       await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
-      await ctx.setOffline(true);
-      await page.reload();
-      await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
-      let frame;
-      for (let i = 0; i < 100 && !frame; i++) {
-        frame = page.frames().find((f) => f.url().includes("/FRITS/app"));
-        if (!frame) await page.waitForTimeout(100);
+      // No internet = the web page can't be reached. (Switching the browser offline doesn't
+      // work for WebKit in Playwright, and a site that is down is the more honest test anyway.)
+      server.kill();
+      await new Promise((r) => server.once("exit", r));
+      try {
+        await page.reload();
+        await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
+        let frame;
+        for (let i = 0; i < 100 && !frame; i++) {
+          frame = page.frames().find((f) => f.url().includes("/FRITS/app"));
+          if (!frame) await page.waitForTimeout(100);
+        }
+        await frame.waitForLoadState();
+        assert.match(await frame.locator("main").innerText(), /Martina Berger/);
+      } finally {
+        await ctx.close();
+        server = await startServer();
       }
-      await frame.waitForLoadState();
-      assert.match(await frame.locator("main").innerText(), /Martina Berger/);
-      await ctx.close();
     });
 
     // Restore into a brand-new browser profile: like moving to another computer.
@@ -239,7 +264,7 @@ async function step(name, fn) {
     await s.ctx.close();
 
     await step("Testversion-Hinweis, Datenschutz und Lizenzen sind da", async () => {
-      const v = await openFrits(profile);
+      let v = await openFrits(profile);
       const link = v.page.locator("#testversion-link");
       assert.ok(await link.isVisible(), "the footer shows the Testversion hint");
       await link.click();
@@ -252,6 +277,24 @@ async function step(name, fn) {
       assert.equal(ds.status(), 200);
       const dsText = await ds.text();
       for (const w of ["GitHub Pages", "Hugging Face", "keine Cookies", "kein Projekt des BR"]) assert.ok(dsText.includes(w), w);
+      for (const datei of ["manifest.webmanifest", "icon-180.png", "icon-512.png"]) {
+        assert.equal((await v.page.request.get(BASE + datei)).status(), 200, datei);
+      }
+      // The backup reminder: a week after the last backup, with changes since.
+      await v.page.evaluate(() => {
+        localStorage.setItem("frits-letzte-sicherung", "2020-01-01");
+        localStorage.setItem("frits-aenderungen", "4");
+      });
+      await v.ctx.close();
+      const w = await openFrits(profile);
+      assert.match(await w.page.locator("#sicherung-stand").innerText(), /Sicherung fällig: seit \d+ Tagen/);
+      assert.ok(await w.page.locator("#sichern.faellig").count(), "the backup button stands out");
+      await w.page.click("#info-knopf");
+      assert.match(await w.page.locator("#info-speicher").innerText(), /Letzte Sicherung: 01\.01\.2020/);
+      await w.page.click("#info button");
+      await w.page.evaluate(() => localStorage.setItem("frits-aenderungen", "0"));
+      await w.ctx.close();
+      v = await openFrits(profile);
       const liz = await v.page.request.get(BASE + "LIZENZEN.txt");
       assert.equal(liz.status(), 200);
       const lizText = await liz.text();

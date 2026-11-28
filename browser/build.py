@@ -114,6 +114,11 @@ SHELL_FILES = [
     "sw.js",
     "py-worker.js",
     "helper-worker.js",
+    "erinnerung.js",
+    "manifest.webmanifest",
+    "icon-180.png",
+    "icon-192.png",
+    "icon-512.png",
 ]
 # npm packages whose files end up in dist/vendor (see VENDOR): their licenses go into LIZENZEN.txt.
 JS_PACKAGES = [

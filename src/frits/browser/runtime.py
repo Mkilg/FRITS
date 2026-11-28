@@ -50,15 +50,17 @@ def install_shims(services=None) -> None:
 
 
 def _no_heic_module() -> types.ModuleType:
-    """iPhone photos (HEIC) need a decoder Pyodide doesn't ship. Say so instead of crashing."""
+    """iPhone photos (HEIC) need a decoder Pyodide doesn't ship. Safari can decode them, so
+    frits.js turns them into JPG before upload there; other browsers get this message."""
     mod = types.ModuleType("pi_heif")
 
     def register_heif_opener() -> None:
         from frits.ingest import IngestError
 
         raise IngestError(
-            "HEIC-Fotos (vom iPhone) kann FRITS im Browser noch nicht lesen. Speichere das Foto "
-            "als JPG (in Fotos: Exportieren) oder mach ein Bildschirmfoto davon."
+            "HEIC-Fotos (vom iPhone) kann dieser Browser nicht lesen. In Safari klappt es: "
+            "Dort macht FRITS vorher ein JPG daraus. Oder speichere das Foto als JPG (in Fotos: "
+            "Exportieren) oder mach ein Bildschirmfoto davon."
         )
 
     mod.register_heif_opener = register_heif_opener
