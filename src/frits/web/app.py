@@ -112,7 +112,9 @@ from frits.spiel import abspann, tagesziel
 from frits.spiel import stand as spiel_stand
 from frits.web.haustier import fritte_datei, karten_bild, register_haustier
 
-UNITS = ("Std", "km", "Stk", "pauschal")
+# Paul (Runde 2): Übersetzer rechnen nach Wort, Normseite und Zeile ab. "Nachlass" is a
+# deduction line (Marie, 28.11.): the price is typed without a minus, the line counts negative.
+UNITS = ("Std", "km", "Stk", "pauschal", "Wort", "Normseite", "Zeile", "Nachlass")
 PROVIDERS = {
     "claude": "Claude (Anthropic)",
     "openai": "OpenAI",

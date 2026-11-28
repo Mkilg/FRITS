@@ -9,7 +9,15 @@ from frits.redact import Mapping
 from frits.schema import ExtractionResult, Item
 
 # Upper bounds per line; anything above becomes a question for Fritz instead of a charge.
-MAX_QUANTITY = {"Std": 24, "km": 2000, "Stk": 500, "pauschal": 1}
+MAX_QUANTITY = {
+    "Std": 24,
+    "km": 2000,
+    "Stk": 500,
+    "pauschal": 1,
+    "Wort": 100000,
+    "Normseite": 2000,
+    "Zeile": 20000,
+}
 
 # Phrases that try to talk to the AI. Their presence is shown to Fritz as a teaching moment.
 _INJECTION = re.compile(

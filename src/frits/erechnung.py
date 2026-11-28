@@ -135,7 +135,9 @@ def invoice_xml(
         _el(price, "ram:ChargeAmount", f"{line.unit_price.normalize():f}")
         delivery = _el(item, "ram:SpecifiedLineTradeDelivery")
         unit = UNIT_CODES.get(line.unit, "C62")
-        _el(delivery, "ram:BilledQuantity", f"{line.quantity.normalize():f}", unitCode=unit)
+        # a Nachlass line: the price stays positive (BT-146), the quantity turns negative
+        menge = -abs(line.quantity) if line.net < 0 else line.quantity
+        _el(delivery, "ram:BilledQuantity", f"{menge.normalize():f}", unitCode=unit)
         settlement = _el(item, "ram:SpecifiedLineTradeSettlement")
         rate = _line_rate(sums, line.vat_rate, standard, customer_tax)
         tax = _el(settlement, "ram:ApplicableTradeTax")

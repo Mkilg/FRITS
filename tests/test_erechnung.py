@@ -203,3 +203,16 @@ def test_addresses_split_into_street_postcode_city():
         "Zürich",
     )
     assert split_address("Irgendwo") == ("Irgendwo", "", "Irgendwo")
+
+
+def test_nachlass_line_is_valid_en16931(tmp_path, business_rules):
+    """Marie (28.11.): a discount as its own line. The price stays positive (BT-146), the
+    quantity is negative, and the totals add up under the official business rules."""
+    draft = _draft(
+        Line("Übersetzung", "2026-10-03", Decimal(4000), "Wort", Decimal("0.13")),
+        Line("Rabatt Stammkunde", None, Decimal(1), "Nachlass", Decimal(20)),
+    )
+    _, _, _, tree = _xml(tmp_path, _settings(), draft, business_rules)
+    assert _all(tree, ".//ram:BilledQuantity") == ["4000", "-1"]
+    assert _all(tree, ".//ram:ChargeAmount") == ["0.13", "20"]
+    assert _one(tree, ".//ram:GrandTotalAmount") == "500.00"
