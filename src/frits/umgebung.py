@@ -15,3 +15,18 @@ def schluessel_ort() -> str:
     if IM_BROWSER:
         return "nur in diesem Browser auf diesem Gerät (nie in einer Sicherung)"
     return "im Schlüsselbund dieses Macs"
+
+
+def geraet(text: str) -> str:
+    """In the browser FRITS may run on a phone: say "Gerät", not "Computer" or "Rechner"."""
+    if not IM_BROWSER:
+        return text
+    for alt, neu in (
+        ("diesem Computer", "diesem Gerät"),
+        ("deinem Computer", "deinem Gerät"),
+        ("deinem Rechner", "deinem Gerät"),
+        ("diesem Rechner", "diesem Gerät"),
+        ("den Rechner", "das Gerät"),
+    ):
+        text = text.replace(alt, neu)
+    return text

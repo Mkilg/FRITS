@@ -93,7 +93,7 @@ def test_without_ai_is_a_way_of_its_own(client, leer):
     seite = client.get("/setup/choose_ai").text
     assert "Erst mal ohne KI" in seite and 'value="ohne_ki"' in seite
     weiter = post(client, "/setup/choose_ai", action="ohne_ki", provider="claude")
-    assert str(weiter.url).endswith("/setup/business_details")
+    assert str(weiter.url).endswith("/setup/redaction_test")  # the key is skipped, lessons stay
     assert "erst mal ohne KI" in weiter.text
     schluessel = client.get("/setup/store_key").text
     assert schluessel.index("Erst mal ohne KI?") < schluessel.index("API-Schlüssel bekommst")
@@ -122,3 +122,79 @@ def test_heute_for_someone_brand_new_starts_with_the_first_invoice(client, leer)
     assert "Deine erste Rechnung" in naechstes and 'action="/drafts/new"' in naechstes
     assert "Steuer-Quest anfangen" in naechstes  # the quest stays one click away
     assert "Mit Beispieldaten ausprobieren" in naechstes
+
+
+# ----- Testrunde 2 (Leonie am Handy, Sanne Design), 28.11. -----
+
+
+def test_own_details_come_before_the_ai():
+    assert setup.STEPS.index("business_details") < setup.STEPS.index("choose_ai")
+    assert setup.STEPS.index("tax_status") < setup.STEPS.index("store_key")
+    assert setup.zaehler("welcome") == (1, 7)
+    assert setup.zaehler("trick_document") == setup.zaehler("store_key")  # lessons don't count
+
+
+def test_the_counter_says_7_and_lessons_count_apart(client):
+    assert "Schritt 2 von 7" in client.get("/setup/business_details").text
+    assert "Lern-Teil 2 von 3" in client.get("/setup/trick_document").text
+
+
+def test_first_invoice_without_ai_is_no_dead_end(client):
+    seite = client.get("/setup/first_invoice").text
+    assert "Ohne KI schreibst du sie selbst" in seite
+    assert "Rechnung schreiben" in seite
+    assert "/inbox/upload" not in seite  # no dropzone that promises a draft from a note
+
+
+def test_a_note_without_ai_offers_to_enter_it_by_hand(client, leer):
+    post(client, "/setup-spaeter")
+    seite = post(client, "/inbox/upload", text="2 Std Beratung bei Frau Muster", back="/")
+    assert "Ohne KI lese ich es nicht von selbst" in seite.text
+    assert 'class="flash warn' in seite.text
+    assert 'form="inbox-selbst"' in seite.text and 'id="inbox-selbst"' in seite.text
+    weiter = post(client, "/inbox/selbst")
+    assert str(weiter.url).endswith("/check-me")
+
+
+def test_done_names_what_is_missing_and_heute_agrees(client):
+    seite = client.get("/setup/done").text
+    assert "Für die erste fertige Rechnung fehlt noch" in seite
+    assert 'href="/setup/business_details?fehlt=1#iban"' in seite
+    assert 'href="/setup/tax_status?fehlt=1#steuernummer"' in seite
+    fertig = post(client, "/setup/done", action="next")
+    assert "Alles eingerichtet" not in fertig.text
+    assert "fehlt noch: Name, Adresse, IBAN" in fertig.text
+
+
+def test_done_says_alles_eingerichtet_when_nothing_is_missing(client, leer):
+    Settings(
+        name="Jule Licht",
+        address="Hofweg 1, 12345 Musterstadt",
+        iban="DE89370400440532013000",
+        hourly_rate=60,
+        steuernummer="123/456/78901",
+    ).save(leer.settings_file)
+    assert "fehlt noch" not in client.get("/setup/done").text
+    assert "Alles eingerichtet." in post(client, "/setup/done", action="next").text
+
+
+def test_missing_fields_are_marked_when_coming_from_done(client):
+    assert "fehlt noch" not in client.get("/setup/business_details").text
+    seite = client.get("/setup/business_details?fehlt=1").text
+    assert seite.count('<span class="tag fehlt">fehlt noch</span>') == 4
+    assert 'id="iban"' in seite and 'autocapitalize="characters"' in seite
+    assert 'inputmode="tel"' in seite
+
+
+def test_on_a_phone_in_the_browser_it_says_geraet(client, monkeypatch):
+    monkeypatch.setattr("frits.umgebung.IM_BROWSER", True)
+    seite = client.get("/setup/business_details").text
+    assert "nur auf diesem Gerät" in seite and "diesem Computer" not in seite
+    assert "auf deinem Gerät" in client.get("/setup/redaction_test").text
+    ki = client.get("/setup/choose_ai").text
+    assert "choice big nur-maus" in ki  # no local AI offered on a phone
+
+
+def test_welcome_has_a_real_second_button(client):
+    seite = client.get("/setup/welcome").text
+    assert '<button class="zweit" name="action" value="next">Selbst einrichten</button>' in seite
