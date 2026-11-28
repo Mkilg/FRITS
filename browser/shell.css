@@ -39,7 +39,7 @@ h1, h2 { font-family: var(--schrift); color: var(--eiche-tief); }
 .leiste .stand.frisch { color: var(--moos-dunkel); font-weight: 600; }
 .leiste #sichern.faellig { background: var(--ocker); border-color: var(--ocker-dunkel); color: var(--eiche-tief); font-weight: 600; }
 .leiste .modell button { font-size: inherit; min-height: 28px; padding: 2px 8px; }
-.leiste .testversion-kurz a { color: var(--ocker-dunkel); font-weight: 600; text-decoration: none; white-space: nowrap; }
+.leiste .testversion-kurz a { color: #8a611a; font-weight: 600; text-decoration: none; white-space: nowrap; }
 .leiste .testversion-kurz a:hover { text-decoration: underline; }
 .leiste .kurz { display: none; } /* before the media blocks, so they can show it */
 @media (max-width: 1100px) {
