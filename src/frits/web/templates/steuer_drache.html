@@ -81,7 +81,7 @@
         <button class="quiet">Falsch? Zurücklegen</button>
       </form>
       {% else %}
-      <span><b>{{ "Treffer" if wurf.wieder else "Volltreffer" if wurf.wie == "datei" else ("Notiert" if wurf.wie == "gibts_nicht" else "Treffer") }}:</b> {{ {"datei": "„" ~ wurf.karte ~ "“ ist gesichert.", "fragen": "„" ~ wurf.karte ~ "“ kommt als Frage in die Mail.", "gibts_nicht": "„" ~ wurf.karte ~ "“ gibt es nicht.", "verweis": "„" ~ wurf.karte ~ "“ benutzt dieselbe Datei mit."}.get(wurf.wie, "") }}{% if wurf.ohne_koerner %} Die Karte war schon gewertet, darum bringt das keine Salzkörner.{% endif %}</span>
+      <span><b>{{ "Treffer" if wurf.wieder else "Volltreffer" if wurf.wie == "datei" else ("Notiert" if wurf.wie == "gibts_nicht" else "Treffer") }}:</b> {{ {"datei": "„" ~ wurf.karte ~ "“ ist gesichert.", "fragen": "„" ~ wurf.karte ~ ("“ steht auf deiner Liste zum Klären." if ohne_beraterin else "“ kommt als Frage in die Mail."), "gibts_nicht": "„" ~ wurf.karte ~ "“ gibt es nicht.", "verweis": "„" ~ wurf.karte ~ "“ benutzt dieselbe Datei mit."}.get(wurf.wie, "") }}{% if wurf.ohne_koerner %} Die Karte war schon gewertet, darum bringt das keine Salzkörner.{% endif %}</span>
       {% if wurf.zurueck and not drache.besiegt %}
       <form method="post" action="/steuer/{{ jahr }}/drache/zuruecknehmen">
         <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="stueck_id" value="{{ wurf.zurueck }}">
@@ -116,16 +116,21 @@
         </div>
         <div class="reihe">
           <button class="sq-siegelknopf" name="aktion" value="datei" data-datei-waehlen>Datei geben</button>
-          {% if macht_beraterin(k.gebiet, k.key) %}<button class="sq-stempelknopf" name="aktion" value="beraterin" title="Zählt als Treffer. In der Mail steht, dass sie das wie immer macht.">Macht meine Beraterin</button>{% endif %}
+          {% if macht_beraterin(k.gebiet, k.key) and not ohne_beraterin %}<button class="sq-stempelknopf" name="aktion" value="beraterin" title="Zählt als Treffer. In der Mail steht, dass sie das wie immer macht.">Macht meine Beraterin</button>{% endif %}
           {% if fehlt_nie(k.gebiet, k.key) %}
-          <button class="sq-stempelknopf grau" name="aktion" value="fragen" title="Die hat jede:r. Deine Beraterin kennt sie oft schon.">Finde ich nicht</button>
+          <button class="sq-stempelknopf grau" name="aktion" value="fragen" title="{{ 'Kommt auf deine Liste zum Klären.' if ohne_beraterin else 'Die hat jede:r. Deine Beraterin kennt sie oft schon.' }}">Finde ich nicht</button>
           {% else %}
-          <button class="sq-stempelknopf grau" name="aktion" value="gibts_nicht"{% if kern(k.gebiet, k.key) %} data-rueckfrage="{{ warum(k.gebiet, k.key) or ('„' ~ k.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? Dann frag lieber, das zählt genauso." data-rueckfrage-frage="Ich finde „{{ k.name }}“ nicht. Brauchst du das?"{% endif %} title="Zählt als Treffer, die Serie hält">Gibt's nicht</button>
+          <button class="sq-stempelknopf grau" name="aktion" value="gibts_nicht"{% if kern(k.gebiet, k.key) %} data-rueckfrage="{{ warum(k.gebiet, k.key) or ('„' ~ k.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? {{ 'Dann merk es dir zum Klären vor.' if ohne_beraterin else 'Dann frag lieber, das zählt genauso.' }}" data-rueckfrage-frage="Ich finde „{{ k.name }}“ nicht. Brauchst du das?"{% endif %} title="Zählt als Treffer, die Serie hält">Gibt's nicht</button>
           {% endif %}
         </div>
         <div class="reihe">
+          {% if ohne_beraterin %}
+          <input name="frage" placeholder="Was willst du klären? (darf leer bleiben)" aria-label="Was du noch klären willst">
+          <button class="sq-stempelknopf" name="aktion" value="fragen" title="Ein Treffer für den Drachen. Erledigt ist die Karte, wenn du es geklärt hast.">Später klären</button>
+          {% else %}
           <input name="frage" placeholder="Frage an die Beraterin, kommt in deine Mail (darf leer bleiben)" aria-label="Frage an die Beraterin, kommt in die Mail an sie">
           <button class="sq-stempelknopf" name="aktion" value="fragen">Lieber fragen</button>
+          {% endif %}
         </div>
         <p class="sq-frage-hinweis"><a class="sq-frage-ki" href="/chat" target="_blank" rel="noopener">Erst die KI fragen →</a></p>
       </form>
@@ -157,12 +162,12 @@ Steuer-ID: {% endif %}</textarea></label>
           <input type="hidden" name="token" value="{{ token }}">
           <input type="hidden" name="stueck_id" value="{{ s.id }}">
           <input type="hidden" name="frage" value="">
-          {% if macht_beraterin(s.gebiet, s.key) %}<button class="quiet" name="aktion" value="beraterin">Macht meine Beraterin</button>{% endif %}
+          {% if macht_beraterin(s.gebiet, s.key) and not ohne_beraterin %}<button class="quiet" name="aktion" value="beraterin">Macht meine Beraterin</button>{% endif %}
           {% if fehlt_nie(s.gebiet, s.key) %}
           <button class="quiet" name="aktion" value="fragen">Finde ich nicht</button>
           {% else %}
-          <button class="quiet" name="aktion" value="gibts_nicht"{% if kern(s.gebiet, s.key) %} data-rueckfrage="{{ warum(s.gebiet, s.key) or ('„' ~ s.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? Dann frag lieber, das zählt genauso." data-rueckfrage-frage="Ich finde „{{ s.name }}“ nicht. Brauchst du das?"{% endif %}>Gibt's nicht</button>
-          <button class="quiet" name="aktion" value="fragen">Lieber fragen</button>
+          <button class="quiet" name="aktion" value="gibts_nicht"{% if kern(s.gebiet, s.key) %} data-rueckfrage="{{ warum(s.gebiet, s.key) or ('„' ~ s.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? {{ 'Dann merk es dir zum Klären vor.' if ohne_beraterin else 'Dann frag lieber, das zählt genauso.' }}" data-rueckfrage-frage="Ich finde „{{ s.name }}“ nicht. Brauchst du das?"{% endif %}>Gibt's nicht</button>
+          <button class="quiet" name="aktion" value="fragen">{{ "Später klären" if ohne_beraterin else "Lieber fragen" }}</button>
           {% endif %}
         </form>
       </li>

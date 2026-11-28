@@ -46,10 +46,10 @@
   {% set nr = (reihe | map(attribute="id") | list).index(vorn.id) + 1 %}
   <div class="sq-stapel-kopf">
     {# Fortschritt statt Position (Lena, Runde 32): die Punkte zeigen, wo du bist #}
-    {% set p_fertig = pflicht_z | rejectattr("status", "equalto", "offen") | list | length %}{% set f_fertig = frei_z | selectattr("status", "equalto", "gesammelt") | list | length %}{# Lena (Runde 55): wie im Kopf, „gefunden“ heißt gesammelt #}
+    {% set p_fertig = pflicht_z | rejectattr("status", "equalto", "offen") | rejectattr("klaeren") | list | length %}{% set f_fertig = frei_z | selectattr("status", "equalto", "gesammelt") | list | length %}{# Lena (Runde 55): wie im Kopf, „gefunden“ heißt gesammelt #}
     <p class="sq-kicker">{% if vorn.art == "bonus" %}Freiwillig · {{ f_fertig }} von {{ frei_z | length }} gefunden{% else %}{{ p_fertig }} von {{ pflicht_z | length }} erledigt{% if frei_z %} <span class="sq-kicker-frei">+ {{ frei_z | length }} freiwillig</span>{% endif %}{% endif %}</p>
     <ol class="sq-zettel-punkte" aria-label="Alle Zettel dieser Provinz">
-      {% for s in reihe %}<li><a href="?karte={{ s.id }}" class="{{ 'vorn' if s.id == vorn.id else ('fertig' if s.status != 'offen' else 'offen') }}{% if s.art == 'bonus' %} bonus{% endif %}" title="{{ s.name }}{% if s.status != 'offen' %} ✓{% endif %}" aria-label="{{ s.name }}{% if s.status != 'offen' %}, erledigt{% endif %}"{% if s.id == vorn.id %} aria-current="true"{% endif %}></a></li>{% endfor %}
+      {% for s in reihe %}<li><a href="?karte={{ s.id }}" class="{{ 'vorn' if s.id == vorn.id else ('fertig' if s.status != 'offen' and not s.klaeren else 'offen') }}{% if s.art == 'bonus' %} bonus{% endif %}" title="{{ s.name }}{% if s.klaeren %} ?{% elif s.status != 'offen' %} ✓{% endif %}" aria-label="{{ s.name }}{% if s.klaeren %}, noch zu klären{% elif s.status != 'offen' %}, erledigt{% endif %}"{% if s.id == vorn.id %} aria-current="true"{% endif %}></a></li>{% endfor %}
     </ol>
   </div>
   {% endif %}
@@ -62,7 +62,7 @@
         {% if s.wunsch %}<span class="sq-etikett wunsch">Wunsch der Beraterin</span>{% endif %}
         {% if s.herkunft == "vorjahr" %}<span class="sq-etikett vorjahr">wie letztes Jahr</span>{% endif %}
       </div>
-      {% if s.status in schild %}<span class="sq-abdruck {{ s.status }}">{{ "Macht die Beraterin" if s.frage == MACHT_BERATERIN else schild[s.status] }}</span>{% endif %}
+      {% if s.status in schild %}<span class="sq-abdruck {{ s.status }}">{{ "Noch klären" if s.klaeren else "Macht die Beraterin" if s.frage == MACHT_BERATERIN else schild[s.status] }}</span>{% endif %}
       <h3>{{ s.name }}</h3>
       {% if s.hinweis %}<p class="hinweis">{{ s.hinweis }}</p>{% endif %}
       {% if s.wunsch %}
@@ -127,7 +127,7 @@ Steuer-ID: {% endif %}</textarea></label>
       {% if s.status != "gesammelt" %}
       <div class="sq-aktionen">
         {% if s.status == "offen" %}
-        {% if macht_beraterin(s.gebiet, s.key) %}
+        {% if macht_beraterin(s.gebiet, s.key) and not ohne_beraterin %}
         <form method="post" action="/steuer/{{ jahr }}/stueck/{{ s.id }}/status" data-stempel="BERATERIN" data-farbe="blau">
           <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ zurueck }}">
           <input type="hidden" name="frage" value="{{ MACHT_BERATERIN }}">
@@ -138,26 +138,34 @@ Steuer-ID: {% endif %}</textarea></label>
         <form method="post" action="/steuer/{{ jahr }}/stueck/{{ s.id }}/status" data-stempel="FRAGE" data-farbe="blau">
           <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ zurueck }}">
           <input type="hidden" name="frage" value="Ich finde meine {{ s.name }} nicht. Hast du sie noch vom letzten Jahr?">
-          <button class="sq-stempelknopf grau" name="status" value="fragen" title="Die hat jede:r. Deine Beraterin kennt sie oft schon.">Finde ich nicht</button>
+          <button class="sq-stempelknopf grau" name="status" value="fragen" title="{{ 'Kommt auf deine Liste zum Klären.' if ohne_beraterin else 'Die hat jede:r. Deine Beraterin kennt sie oft schon.' }}">Finde ich nicht</button>
         </form>
         {% else %}
         <form method="post" action="/steuer/{{ jahr }}/stueck/{{ s.id }}/status" data-stempel="GIBT'S NICHT" data-farbe="grau">
           <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ zurueck }}">
-          <button class="sq-stempelknopf grau" name="status" value="gibts_nicht"{% if kern(s.gebiet, s.key) %} data-rueckfrage="{{ warum(s.gebiet, s.key) or ('„' ~ s.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? Dann frag lieber, das zählt genauso." data-rueckfrage-frage="Ich finde „{{ s.name }}“ nicht. Brauchst du das?"{% endif %}>Gibt's nicht</button>
+          <button class="sq-stempelknopf grau" name="status" value="gibts_nicht"{% if kern(s.gebiet, s.key) %} data-rueckfrage="{{ warum(s.gebiet, s.key) or ('„' ~ s.name ~ '“ hat fast jede:r in deiner Lage.') }} Gerade nicht zur Hand? {{ 'Dann merk es dir zum Klären vor.' if ohne_beraterin else 'Dann frag lieber, das zählt genauso.' }}" data-rueckfrage-frage="Ich finde „{{ s.name }}“ nicht. Brauchst du das?"{% endif %}>Gibt's nicht</button>
         </form>
         {% endif %}
         <details>
-          <summary>Lieber fragen …</summary>
+          <summary>{{ "Später klären …" if ohne_beraterin else "Lieber fragen …" }}</summary>
           <form method="post" action="/steuer/{{ jahr }}/stueck/{{ s.id }}/status" data-stempel="FRAGE" data-farbe="blau">
             <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ zurueck }}">
+            {% if ohne_beraterin %}
+            <input name="frage" placeholder="Was willst du klären? (darf leer bleiben)" aria-label="Was du noch klären willst">
+            <button class="sq-stempelknopf" name="status" value="fragen">Auf meine Liste zum Klären</button> {{ info_i("Du machst die Erklärung selbst. Die Karte bleibt offen, bis du es geklärt hast. Am Ende steht die Liste bei der Fundkiste, mit Ideen, wo du kostenlos fragen kannst.") }}
+            {% else %}
             <input name="frage" placeholder="Deine Frage an die Beraterin (darf leer bleiben)" aria-label="Frage an die Beraterin">
             <button class="sq-stempelknopf" name="status" value="fragen">Kommt in die Mail an deine Beraterin</button> {{ info_i("Deine Frage kommt in die Mail an deine Beraterin. Die schickst du am Ende selbst ab.") }}
+            {% endif %}
             <a class="sq-frage-ki" href="/chat">Erst die KI fragen →</a>
           </form>
         </details>
         {% else %}
         <form method="post" action="/steuer/{{ jahr }}/stueck/{{ s.id }}/status">
           <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ zurueck }}">
+          {# Marie (2026-11-28): Ohne Beraterin ist die Frage erst erledigt, wenn sie geklärt ist #}
+          {% if s.klaeren %}<p class="sq-klaeren-hinweis">Noch zu klären{% if s.frage %}: „{{ s.frage }}“{% endif %}. Hast du die Antwort? Leg das Dokument hier ab, oder stempel die Karte.</p>
+          {% if not fehlt_nie(s.gebiet, s.key) %}<button class="sq-stempelknopf grau" name="status" value="gibts_nicht">Geklärt: gibt's nicht</button>{% endif %}{% endif %}
           <button class="quiet" name="status" value="offen">Stempel zurücknehmen</button>
         </form>
         {% endif %}
@@ -188,7 +196,7 @@ Steuer-ID: {% endif %}</textarea></label>
     {% if selbst %}
     <section class="sq-papier sq-erledigt">
       <h2>Schon erledigt</h2>
-      <ul>{% for s in selbst %}<li><a href="?karte={{ s.id }}">✓ {{ s.name }}{% if s.status == "gibts_nicht" %} <small>gibt's nicht</small>{% elif s.status == "fragen" %} <small>Frage</small>{% endif %}</a></li>{% endfor %}</ul>
+      <ul>{% for s in selbst %}<li><a href="?karte={{ s.id }}">{{ "?" if s.klaeren else "✓" }} {{ s.name }}{% if s.status == "gibts_nicht" %} <small>gibt's nicht</small>{% elif s.status == "fragen" %} <small>{{ "noch klären" if s.klaeren else "Frage" }}</small>{% endif %}</a></li>{% endfor %}</ul>
     </section>
     {% endif %}
     <p class="sq-umschalter"><a href="?ansicht=liste">Alle Zettel als Liste</a></p>

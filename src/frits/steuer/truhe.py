@@ -190,7 +190,9 @@ def inhaltsverzeichnis(
             status = _STATUS_TEXT[s["status"]]
             if s["status"] == "offen" and s.get("wunsch"):
                 status = "fehlt noch (gewünscht)"
-            if s["status"] == "fragen" and s["frage"] == MACHT_BERATERIN:
+            if s["status"] == "fragen" and profil.selbst:
+                status = "noch zu klären"  # ohne Beraterin gibt es keine Mail (Marie, 2026-11-28)
+            elif s["status"] == "fragen" and s["frage"] == MACHT_BERATERIN:
                 status = "erstellt die Beraterin"
             zeilen.append(f"   - {s['name']}: {status}")
             for d in dateien:

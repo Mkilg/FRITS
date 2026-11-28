@@ -10,8 +10,10 @@
    Knopf des Briefs fängt das ab: Mail geht nur mit einem echten Klick auf. #}
 <button type="submit" form="brief" disabled hidden aria-hidden="true" tabindex="-1" style="display: none"></button>{# Lena (Runde 64): eine Button-Regel machte ihn sichtbar #}
 {% include "_steuer_kopf.html" %}
-<h1 class="sq-sieg-titel{% if drache.besiegt and zweifel %} silber{% endif %}">{% if drache.besiegt and zweifel %}Silber-Sieg!{% elif drache.besiegt %}Goldenes Zeitalter!{% else %}Heute nur senden{% endif %}</h1>
-{% if not drache.besiegt %}<p class="sq-sieg-unter">{{ drache.max_lp - drache.lp }} von {{ drache.max_lp }} Karten erledigt. Was fehlt, steht als Liste in der Mail. Der Drache wartet, bis du weitermachst.</p>{% endif %}
+{% set offene_fragen = klaeren | rejectattr("art", "equalto", "bonus") | list %}
+<h1 class="sq-sieg-titel{% if drache.besiegt and (zweifel or offene_fragen) %} silber{% endif %}">{% if drache.besiegt and offene_fragen %}Drache besiegt!{% elif drache.besiegt and zweifel %}Silber-Sieg!{% elif drache.besiegt %}Goldenes Zeitalter!{% elif ohne_beraterin %}Heute nur packen{% else %}Heute nur senden{% endif %}</h1>
+{% if not drache.besiegt %}<p class="sq-sieg-unter">{{ drache.max_lp - drache.lp }} von {{ drache.max_lp }} Karten erledigt. {% if ohne_beraterin %}Was fehlt, steht im Inhaltsverzeichnis der Fundkiste.{% else %}Was fehlt, steht als Liste in der Mail.{% endif %} Der Drache wartet, bis du weitermachst.</p>
+{% elif offene_fragen %}<p class="sq-sieg-unter">Noch {{ "eine Frage" if offene_fragen | length == 1 else offene_fragen | length ~ " Fragen" }} zu klären, dann ist {{ jahr }} golden. <a href="#klaeren">Zu den Fragen ↓</a></p>{% endif %}
 {# Lena (Runde 57): Das Tagesziel sagte nach dem Sieg „Für heute Schluss“, drei Klicks vor dem Ende #}
 {% if tagwerk_wartet and not frisch_gepackt %}<p class="sq-fast-fertig" role="status"><span class="sq-tagwerk-ring" style="--anteil: 1" aria-hidden="true"><b>✓</b></span><span>Tagesziel geschafft. Fast fertig: {% if zip_pfad and not kiste_aenderung %}{% if mail_ausweg %}nur noch die Mail abschicken, wie im Kasten beim Brief beschrieben{% else %}nur noch die Mail öffnen{% endif %}, dann ist Schluss für heute. <a href="#brief">Zum Brief ↓</a>{% else %}Fundkiste packen und Mail öffnen, dann ist Schluss für heute. <a href="#kiste">Zur Fundkiste ↓</a>{% endif %}</span></p>{% endif %}
 <div class="sq-sieg">
@@ -24,8 +26,12 @@
         <dt>Dokumente gesichert</dt><dd data-zaehler="sieg-belege" data-von="0">{{ ressourcen.belege }}</dd>
         <dt>Siegel</dt><dd><span data-zaehler="sieg-siegel" data-von="0">{{ ressourcen.siegel }}</span> / {{ provinzen | rejectattr("nur_bonus") | list | length }}</dd>
         <dt>Bonus-Schätze</dt><dd data-zaehler="sieg-gold" data-von="0">{{ ressourcen.schaetze }}</dd>
+        {% if ohne_beraterin %}
+        <dt>Noch zu klären</dt><dd>{{ offene_fragen | length }}</dd>
+        {% else %}
         <dt>Aufträge der Beraterin</dt><dd>{{ ressourcen.briefe }}</dd>
         <dt>Fragen an sie</dt><dd>{{ ressourcen.fragen }}</dd>
+        {% endif %}
       </dl>
     </section>
     <ul class="sq-orden" aria-label="Orden">{% for e in erfolge if e.erreicht %}<li tabindex="0" aria-label="{{ e.name }}: {{ e.beschreibung }}"><span class="sq-orden-zeichen" aria-hidden="true">{{ e.zeichen }}</span><span class="sq-orden-info" aria-hidden="true"><strong>{{ e.name }}</strong>{{ e.beschreibung }}</span></li>{% endfor %}</ul>
@@ -35,7 +41,7 @@
     {% if zweifel %}
     <section class="sq-papier sq-pruefen">
       <h2>Bitte prüfen</h2>
-      <p>Diese Unterlagen hat fast jede:r in deiner Lage. Du hast sie als „Gibt's nicht“ gestempelt. Deine Beraterin sieht das in der Mail. Findest du sie doch noch, wird aus Silber Gold.</p>
+      <p>Diese Unterlagen hat fast jede:r in deiner Lage. Du hast sie als „Gibt's nicht“ gestempelt. {% if ohne_beraterin %}Das Finanzamt kann danach fragen.{% else %}Deine Beraterin sieht das in der Mail.{% endif %} Findest du sie doch noch, wird aus Silber Gold.</p>
       <ul>{% for s in zweifel %}<li><a href="/steuer/{{ jahr }}/gebiet/{{ s.gebiet }}">{{ s.name }}</a></li>{% endfor %}</ul>
     </section>
     {% endif %}
@@ -53,7 +59,7 @@
       {% set drin = dateien | length %}
       <div class="sq-kiste-halb" role="status">
         <p class="sq-kiste-finale-titel">Die Fundkiste {{ jahr }} ist gepackt, aber noch {{ "leer" if not drin else "nicht vollständig" }}.</p>
-        <p>{% if drin %}{{ drin }} Beleg{{ "e" if drin != 1 }} {{ "liegen" if drin != 1 else "liegt" }} darin. {% endif %}{{ drache.lp }} Karte{{ "n" if drache.lp != 1 }} {{ "sind" if drache.lp != 1 else "ist" }} noch offen. Die Mail nennt sie als Liste, so weiß deine Beraterin, was noch kommt. Das Siegel gibt es, wenn der Drache besiegt ist.</p>
+        <p>{% if drin %}{{ drin }} Beleg{{ "e" if drin != 1 }} {{ "liegen" if drin != 1 else "liegt" }} darin. {% endif %}{{ drache.lp }} Karte{{ "n" if drache.lp != 1 }} {{ "sind" if drache.lp != 1 else "ist" }} noch offen. {% if ohne_beraterin %}Das Inhaltsverzeichnis in der Kiste nennt sie.{% else %}Die Mail nennt sie als Liste, so weiß deine Beraterin, was noch kommt.{% endif %} Das Siegel gibt es, wenn der Drache besiegt ist.</p>
         <p><a class="sq-stempelknopf" href="/steuer/{{ jahr }}/drache">Zum Drachen</a></p>
       </div>
       {% elif frisch_gepackt and zip_pfad %}
@@ -62,10 +68,15 @@
         <div class="sq-kiste-finale-bild" aria-hidden="true">{% if kiste_zu %}<img src="{{ kiste_zu }}" alt="">{% elif truhe_bild %}<img src="{{ truhe_bild }}" alt="">{% else %}<span class="sq-truhe"><span class="kasten"></span><span class="deckel"></span></span>{% endif %}<span class="sq-kiste-siegel">{{ jahr }}</span></div>
         <div>
           <p class="sq-kiste-finale-titel">Die Fundkiste {{ jahr }} ist zu!</p>
+          {% if ohne_beraterin %}
+          <p>Alles für deine Steuererklärung liegt darin{% if mit_passwort %}, sicher hinter einem Passwort{% endif %}.{% if offene_fragen %} Jetzt nur noch deine Fragen klären.{% else %} Jetzt kannst du die Erklärung machen.{% endif %}</p>
+          <p class="sq-kiste-wege"><a class="sq-siegelknopf" href="#selbst">{{ "Zu den Fragen ↓" if offene_fragen else "Weiter zu 2. ↓" }}</a>{% if fritte_warten %} <a class="sq-stempelknopf" href="/fritte">Zu Fritte: {{ fritte_warten }} Karte{{ "n" if fritte_warten != 1 }} warte{{ "n" if fritte_warten != 1 else "t" }} →</a>{% endif %}</p>
+          {% else %}
           <p>Alles, was deine Beraterin braucht, liegt darin{% if mit_passwort %}, sicher hinter einem Passwort{% endif %}. Jetzt nur noch abschicken.</p>
           {# Lena (Runde 46): Der Hauptweg nach dem Packen ist der Brief, Fritte kommt danach #}
           {# Lena (Runde 53): Der rote Knopf gehört in den Blick; er schickt den Brief, wie er unten steht #}
           <p class="sq-kiste-wege"><button form="brief" name="oeffnen" value="1" class="sq-siegelknopf">In Mail öffnen</button> <a class="sq-stempelknopf" href="#brief">Erst den Brief lesen ↓</a>{% if fritte_warten %} <a class="sq-stempelknopf" href="/fritte">Zu Fritte: {{ fritte_warten }} Karte{{ "n" if fritte_warten != 1 }} warte{{ "n" if fritte_warten != 1 else "t" }} →</a>{% endif %}</p>
+          {% endif %}
         </div>
       </div>
       {% endif %}
@@ -73,7 +84,7 @@
       {% if zip_pfad and kiste_aenderung %}
       <form method="post" action="/steuer/{{ jahr }}/truhe" class="sq-kiste-alt" role="status">
         <input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="schloss" value="{{ 'passwort' if mit_passwort else 'ohne' }}">
-        <p><strong>{{ kiste_aenderung }}</strong> Pack die Fundkiste neu, damit deine Beraterin genau das bekommt, was jetzt da ist.{% if mit_passwort %} Die Kiste bekommt dabei ein neues Passwort.{% endif %}</p>
+        <p><strong>{{ kiste_aenderung }}</strong> Pack die Fundkiste neu, damit {{ "sie genau das enthält" if ohne_beraterin else "deine Beraterin genau das bekommt" }}, was jetzt da ist.{% if mit_passwort %} Die Kiste bekommt dabei ein neues Passwort.{% endif %}</p>
         <button class="sq-siegelknopf">Neu packen</button>
       </form>
       {% endif %}
@@ -84,13 +95,13 @@
         <input type="hidden" name="token" value="{{ token }}">
         {# Lena (Runde 51): Auch dieser Knopf ohne Neuladen, sonst sprang die Seite nach oben #}
         <button class="sq-stempelknopf" data-leise>Im Finder zeigen</button>
-        <span class="muted">Von dort hängst du die Fundkiste an die Mail, falls sie nicht schon dranhängt.</span>
+        <span class="muted">{{ "Dort liegt alles für deine Erklärung beisammen." if ohne_beraterin else "Von dort hängst du die Fundkiste an die Mail, falls sie nicht schon dranhängt." }}</span>
         <small class="sq-pfad" data-pfad hidden><span>Liegt hier:</span> <code></code></small>
       </form>
-      {% if not kiste_aenderung and not (frisch_gepackt and drache.besiegt) %}<p><a class="sq-stempelknopf sq-weiter-brief" href="#brief">Weiter zu 2. Brief ↓</a></p>{% endif %}
+      {% if not kiste_aenderung and not (frisch_gepackt and drache.besiegt) %}<p><a class="sq-stempelknopf sq-weiter-brief" href="{{ '#selbst' if ohne_beraterin else '#brief' }}">{{ "Weiter zu 2. Selbst abgeben ↓" if ohne_beraterin else "Weiter zu 2. Brief ↓" }}</a></p>{% endif %}
       {% if passwort %}
       <p class="sq-passwort"><span>Passwort: <b data-passwort>{{ passwort }}</b></span> <button type="button" class="sq-stempelknopf" data-kopieren="{{ passwort }}">Passwort kopieren</button></p>
-      <p class="muted">Schick es deiner Beraterin getrennt, zum Beispiel per SMS, nicht in dieselbe Mail. Ich speichere es nirgends: Nach einem Neustart von FRITS ist es weg, dann hilft Neu packen (mit neuem Passwort).</p>
+      <p class="muted">{% if ohne_beraterin %}Schreib es dir an einen sicheren Ort, zum Beispiel in deinen Passwort-Manager.{% else %}Schick es deiner Beraterin getrennt, zum Beispiel per SMS, nicht in dieselbe Mail.{% endif %} Ich speichere es nirgends: Nach einem Neustart von FRITS ist es weg, dann hilft Neu packen (mit neuem Passwort).</p>
       {% endif %}
       {% endif %}
       <form method="post" action="/steuer/{{ jahr }}/truhe">
@@ -108,6 +119,9 @@
       </form>
     </section>
 
+    {% if ohne_beraterin %}
+    {% include "_steuer_selbst.html" %}
+    {% else %}
     <form method="post" action="/steuer/{{ jahr }}/mail" class="sq-papier sq-brief" id="brief" data-brief-merken="/steuer/{{ jahr }}/mail/merken">
       <input type="hidden" name="token" value="{{ token }}">
       <h2>2. Brief an deine Beraterin</h2>
@@ -150,6 +164,12 @@
       <p><button name="oeffnen" value="1" class="{{ 'sq-stempelknopf' if (mail_ausweg or kiste_aenderung or finale_offen) and zip_pfad else 'sq-siegelknopf' }}" {% if not zip_pfad %}disabled title="Erst die Fundkiste packen"{% elif kiste_aenderung %}disabled title="Erst die Fundkiste neu packen"{% endif %}>{% if mail_ausweg and zip_pfad %}Noch einmal in Mail öffnen{% else %}In Mail öffnen{% endif %}</button></p>
       <p class="muted">Gesendet wird erst, wenn du in deinem Mail-Programm auf Senden drückst.</p>
     </form>
+    {# Marie (2026-11-28): Wer keine Beraterin hat, wählt hier das zweite Ende #}
+    <form method="post" action="/steuer/{{ jahr }}/weg" class="sq-weg-wechsel">
+      <input type="hidden" name="token" value="{{ token }}">
+      <p class="muted">Keine Beraterin? <button class="quiet" name="weg" value="selbst">Ich mache die Erklärung selbst</button></p>
+    </form>
+    {% endif %}
     {# Marie-Runde 8: Der Sieg kam früh, Freiwilliges und der Korb gingen unter.
        Lena (Runde 58): Zwischen „Fast fertig“ und der Kiste lockte der Schatz. Er steht jetzt unter dem Brief. #}
     {% set frei = noch_frei %}

@@ -1,0 +1,38 @@
+{# Marie (2026-11-28): Das zweite Ende der Quest, für alle ohne Steuerberaterin.
+   Eine Frage ist hier erst erledigt, wenn sie geklärt ist. Braucht offene_fragen aus steuer_sieg.html. #}
+<section class="sq-papier sq-selbst" id="selbst">
+  <h2>2. Selbst abgeben</h2>
+  {% if offene_fragen %}
+  <div id="klaeren" class="sq-klaeren">
+    <h3>Noch zu klären</h3>
+    <p>Diese Karten hast du für später gestempelt. Sie zählen, sobald du die Antwort hast: Dann legst du das Dokument ab oder stempelst „Gibt's nicht“.</p>
+    <ul>{% for s in offene_fragen %}<li><a href="/steuer/{{ jahr }}/gebiet/{{ s.gebiet }}?karte={{ s.id }}">{{ s.name }}</a>{% if s.frage and s.frage != MACHT_BERATERIN %}: <span class="muted">{{ s.frage }}</span>{% endif %}</li>{% endfor %}</ul>
+    <p><b>Wo du fragen kannst:</b></p>
+    <ul>
+      <li>Im <a href="/chat">Chat von FRITS</a>. Namen und Nummern schwärzt FRITS vorher.</li>
+      <li>Bei deinem Finanzamt. Am Telefon beantwortet es allgemeine Fragen, kostenlos.</li>
+      <li>Bei einem Lohnsteuerhilfeverein, wenn du angestellt und nicht selbstständig bist. Der kostet einen Jahresbeitrag.</li>
+    </ul>
+  </div>
+  {% else %}
+  <p class="sq-alles-klar">✓ Keine offenen Fragen.</p>
+  {% endif %}
+  <h3>So gibst du ab</h3>
+  <ol>
+    <li>Öffne <a href="https://www.elster.de" target="_blank" rel="noopener">Mein ELSTER</a> oder ein Steuerprogramm.</li>
+    <li>Leg die Fundkiste daneben. Ihr Inhaltsverzeichnis sagt, was in welchen Bereich gehört.</li>
+    <li>FRITS schickt nichts ans Finanzamt. Abgeben tust du selbst.</li>
+  </ol>
+  {% if uebergeben %}
+  <p class="sq-alles-klar" role="status">✓ Abgehakt: Du gibst {{ jahr }} selbst ab.</p>
+  {% else %}
+  <form method="post" action="/steuer/{{ jahr }}/selbst/fertig">
+    <input type="hidden" name="token" value="{{ token }}">
+    <p><button class="sq-siegelknopf" {% if not zip_pfad %}disabled title="Erst die Fundkiste packen"{% elif kiste_aenderung %}disabled title="Erst die Fundkiste neu packen"{% endif %}>Abhaken: Ich gebe selbst ab</button></p>
+  </form>
+  {% endif %}
+  <form method="post" action="/steuer/{{ jahr }}/weg">
+    <input type="hidden" name="token" value="{{ token }}">
+    <p class="muted">Doch mit Beraterin? <button class="quiet" name="weg" value="beraterin">Brief an die Beraterin schreiben</button></p>
+  </form>
+</section>
