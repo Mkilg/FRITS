@@ -359,17 +359,21 @@ def _templates() -> Jinja2Templates:
     return Jinja2Templates(env=env)
 
 
-def info_i(text, titel: str = "Mehr dazu") -> Markup:
+def info_i(text, titel: str | None = None) -> Markup:
     """Marie (3.11.): what must be said but isn't needed every time hides behind a small
     "i". Only inline elements (span, button), so it may stand inside a sentence, a <p>, a
     label or a legend without breaking it. frits.js opens and closes it on a tap.
-    text is escaped unless it is Markup (``info_i("<b>…</b>" | safe)``)."""
+    text is escaped unless it is Markup (``info_i("<b>…</b>" | safe)``).
+    Without a titel the button is called "Mehr dazu", and frits.js names it after the
+    heading or sentence it stands in ("Mehr zu: Deine Unterlagen"), so a screen reader
+    does not hear the same "Mehr dazu" many times (Nora, Runde 2)."""
     nr = f"info-{next(_INFO_NR)}"
+    auto = Markup(" data-name-auto") if titel is None else ""
     return Markup(
         '<span class="info-i"><button type="button" class="info-i-knopf" aria-expanded="false"'
-        ' aria-controls="{2}" title="{0}" aria-label="{0}">i</button>'
+        ' aria-controls="{2}" title="{0}" aria-label="{0}"{3}>i</button>'
         '<span class="info-i-text" role="note" id="{2}">{1}</span></span>'
-    ).format(titel, text, nr)
+    ).format(titel or "Mehr dazu", text, nr, auto)
 
 
 # every "i" gets its own id, so the button can name its text (aria-controls, Lena Runde 62)

@@ -451,7 +451,9 @@ def test_pdf_route_never_serves_other_files(client, ws):
 def test_feierabend_counts_today(client, ws):
     page = post(client, "/feierabend")
     assert "Wartet bis zum nächsten Mal" in page.text
-    assert re.search(r"0 Rechnungen erstellt", page.text)
+    # Sanne (Runde 2): keine Liste voller Nullen
+    assert "0 Rechnungen erstellt" not in page.text and "Heute war ein ruhiger Tag" in page.text
+    assert "Nichts. Der Tisch ist leer." in page.text
 
 
 def test_receipt_becomes_expense_and_shows_in_euer(client, ws):
@@ -1672,3 +1674,14 @@ def test_ausgabe_korrigieren(client, ws):
     jetzt = expenses_mod.list_expenses(ws.db)
     assert [e.gross for e in jetzt] == [Decimal("32.80")]
     assert [e.id for e in expenses_mod.list_expenses(ws.db, struck=True)] == [alt.id]
+
+
+def test_info_i_names_itself_after_its_place():
+    """Nora (Runde 2): an "i" without a name gets one from the sentence around it (frits.js),
+    one with a name keeps it."""
+    from frits.web.app import info_i
+
+    ohne = str(info_i("Text"))
+    assert 'aria-label="Mehr dazu"' in ohne and "data-name-auto" in ohne
+    mit = str(info_i("Text", "Warum?"))
+    assert 'aria-label="Warum?"' in mit and "data-name-auto" not in mit
