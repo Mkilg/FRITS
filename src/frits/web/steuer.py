@@ -620,6 +620,11 @@ def register_steuer(
         c = conn()
         gebiete = reich(p)
         alle = quest.stuecke(c, jahr)
+        if p.selbst:
+            # Ohne Beraterin beantwortet niemand die Frage: Sie bleibt offen, bis du sie klärst
+            for s in alle:
+                if s["status"] == "fragen":
+                    s["klaeren"] = True
         staende = spiel.provinzen(gebiete, alle)
         gesamt = spiel.gesamtstand(alle)
         vergleich = quest.vergleich(c, jahr)
@@ -659,7 +664,9 @@ def register_steuer(
             "weg": spiel.weg_zum_zeitalter(gesamt),
             "drache": drache,
             "drache_wach": wach,
-            "auftrag": spiel.auftrag(jahr, staende, drache, zettel, alle, wach, kiste),
+            "auftrag": spiel.auftrag(jahr, staende, drache, zettel, alle, wach, kiste, p.selbst),
+            "ohne_beraterin": p.selbst,
+            "klaeren": [s for s in alle if spiel.zu_klaeren(s)],
             "kiste": kiste,
             **tagesstand(alle),
             "zweifel": zweifel,
@@ -1772,6 +1779,8 @@ def register_steuer(
                 flash(f"Notiert: {s['name']} gibt es dieses Jahr nicht. Zählt trotzdem!", "beute")
         elif aktion == "fragen" and frage == MACHT_BERATERIN:
             flash(f"Notiert: {s['name']} macht deine Beraterin. Zählt als erledigt.", "beute")
+        elif aktion == "fragen" and vorher["ohne_beraterin"]:
+            flash(f"Auf deiner Liste zum Klären: {s['name']}. Erledigt ist es, wenn du es weißt.")
         elif aktion == "fragen":
             flash("Kommt auf die Fragenliste für deine Beraterin. Fragen ist klug.", "beute")
         if belohnen(jahr, vorher):
@@ -2987,6 +2996,7 @@ def register_steuer(
             alte_texte=alte_texte[:3],
             kennung=basis_kennung(basis),
             finale_offen=frisch_gepackt and daten["drache"].besiegt and zip_pfad.exists(),
+            uebergeben=mail_schon,
             **daten,
         )
 
@@ -3090,6 +3100,46 @@ def register_steuer(
         else:
             flash("Gemerkt.")
         return back(str(form.get("back") or f"/steuer/{jahr}/beraterin"))
+
+    @app.post("/steuer/{jahr}/weg", dependencies=guarded)
+    async def weg_waehlen(request: Request, jahr: int):
+        """Marie (2026-11-28): Das Ende der Quest, mit Beraterin oder selbst gemacht. Ohne
+        Beraterin zählt „Lieber fragen“ erst, wenn die Frage geklärt ist."""
+        form = await request.form()
+        p = profil_oder_404(jahr)
+        weg = str(form.get("weg") or "")
+        if weg not in ("beraterin", "selbst"):
+            raise HTTPException(400)
+        p.selbst = weg == "selbst"
+        p.save(quest.profil_datei(ws.root, jahr))
+        if p.selbst:
+            offen = len(lage(jahr)["klaeren"])
+            flash(
+                "Gut, du machst die Erklärung selbst."
+                + (
+                    f" {offen} Frage{'n' if offen != 1 else ''} klärst du noch, dann zählt sie."
+                    if offen
+                    else ""
+                )
+            )
+            return back(f"/steuer/{jahr}/sieg#selbst")
+        flash("Gut, die Fundkiste geht an deine Beraterin.")
+        return back(f"/steuer/{jahr}/sieg#brief")
+
+    @app.post("/steuer/{jahr}/selbst/fertig", dependencies=guarded)
+    def selbst_fertig(jahr: int):
+        """Ohne Beraterin gibt es keine Mail: Abhaken ersetzt sie, dann darf das Tagesziel kommen."""
+        p = profil_oder_404(jahr)
+        kiste = lage(jahr)["kiste"]
+        if not truhe_pfad(jahr, p).exists() or (kiste and spiel.kiste_aenderung(*kiste)):
+            flash("Pack erst die Fundkiste, dann kannst du abhaken.")
+            return back(f"/steuer/{jahr}/sieg#kiste")
+        c = conn()
+        if not quest.hat_notiz(c, jahr, "mail"):
+            quest.notiere(c, jahr, "mail", "Erklärung selbst übernommen")
+        flash(f"Abgehakt. Viel Erfolg mit deiner Erklärung {jahr}!", "beute", cue="done")
+        tagwerk_zeigen(jahr)
+        return back(f"/steuer/{jahr}/sieg#selbst")
 
     @app.post("/steuer/{jahr}/truhe/zeigen", dependencies=guarded)
     def truhe_zeigen(request: Request, jahr: int):

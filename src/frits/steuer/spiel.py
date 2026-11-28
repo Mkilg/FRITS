@@ -38,6 +38,7 @@ class Stand:
     gesammelt: int
     gibts_nicht: int
     fragen: int
+    klaeren: int = 0  # Fragen ohne Beraterin: noch offen, bis man sie selbst geklärt hat
 
     @property
     def erledigt(self) -> int:
@@ -85,12 +86,21 @@ def pflicht(stuecke: list[dict]) -> list[dict]:
     return [s for s in stuecke if not ist_bonus(s)]
 
 
+def zu_klaeren(s: dict) -> bool:
+    """Eine Frage, die niemand für dich beantwortet: Ohne Beraterin (Profil.selbst) markiert
+    lage() jede „Lieber fragen“-Karte mit klaeren. Sie verlässt den Drachen, zählt aber erst als
+    erledigt, wenn du sie selbst geklärt hast (Marie, 2026-11-28)."""
+    return s["status"] == "fragen" and bool(s.get("klaeren"))
+
+
 def stand(stuecke: list[dict]) -> Stand:
+    klaeren = sum(1 for s in stuecke if zu_klaeren(s))
     return Stand(
         gesamt=len(stuecke),
         gesammelt=sum(1 for s in stuecke if s["status"] == "gesammelt"),
         gibts_nicht=sum(1 for s in stuecke if s["status"] == "gibts_nicht"),
-        fragen=sum(1 for s in stuecke if s["status"] == "fragen"),
+        fragen=sum(1 for s in stuecke if s["status"] == "fragen") - klaeren,
+        klaeren=klaeren,
     )
 
 
@@ -419,6 +429,7 @@ def auftrag(
     stuecke: list[dict],
     drache_wach: bool = False,
     kiste: tuple[int, int] | None = None,
+    selbst: bool = False,
 ) -> Auftrag:
     """Genau ein klarer nächster Schritt, mit Belohnung.
 
@@ -446,10 +457,50 @@ def auftrag(
                 return Auftrag(
                     "sieg",
                     "Pack die Fundkiste neu",
-                    f"{aenderung} Pack sie neu, damit deine Beraterin alles bekommt." + rest,
+                    f"{aenderung} Pack sie neu, damit "
+                    + ("alles beisammen ist." if selbst else "deine Beraterin alles bekommt.")
+                    + rest,
                     "Zur Fundkiste",
                     f"{basis}/sieg#kiste",
                 )
+        if selbst:
+            # Marie (2026-11-28): Ohne Beraterin ist eine Frage erst erledigt, wenn sie geklärt ist
+            klaeren = sum(1 for s in stuecke if zu_klaeren(s) and not ist_bonus(s))
+            if klaeren:
+                return Auftrag(
+                    "sieg",
+                    "Klär deine offenen Fragen",
+                    "Der Drache ist besiegt. "
+                    + (
+                        "Eine Frage klärst du noch selbst"
+                        if klaeren == 1
+                        else f"{klaeren} Fragen klärst du noch selbst"
+                    )
+                    + f", dann ist {jahr} wirklich fertig."
+                    + rest,
+                    "Zu den Fragen",
+                    f"{basis}/sieg#klaeren",
+                    erledigt=0,
+                    gesamt=klaeren,
+                )
+            if kiste is not None:
+                return Auftrag(
+                    "sieg",
+                    "Die Fundkiste ist gepackt",
+                    f"Alles für deine Steuererklärung {jahr} liegt beisammen." + rest,
+                    "Zur Fundkiste",
+                    f"{basis}/sieg#kiste",
+                    ruhig=True,
+                )
+            return Auftrag(
+                "sieg",
+                "Hol dir deine Beute",
+                "Der Drache ist besiegt. Pack die Fundkiste, dann hast du alles beisammen." + rest,
+                "Zur Fundkiste",
+                f"{basis}/sieg",
+                ("Alles an einem Ort",),
+            )
+        if kiste is not None:
             return Auftrag(
                 "sieg",
                 "Die Fundkiste ist gepackt",

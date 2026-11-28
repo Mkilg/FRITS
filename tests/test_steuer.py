@@ -5024,3 +5024,70 @@ def test_runde_84_gibts_nicht_bleibt_und_leeres_textfeld(client, ws):
     assert "Trotzdem ablegen" in reihe and 'action="/steuer/2025/lager/beiseite"' in reihe
     css = client.get("/static/steuer.css").text
     assert ".sq-spuernase .sq-stempelknopf:hover" in css
+
+
+def test_ohne_beraterin_ist_eine_frage_erst_geklaert_erledigt():
+    """Marie (2026-11-28): Ohne Beraterin beantwortet niemand „Lieber fragen“. Die Karte verlässt
+    den Drachen, aber die Provinz blüht erst, wenn die Frage geklärt ist."""
+    stuecke = stuecke_mit("gesammelt", "gibts_nicht", "fragen")
+    assert spiel.stand(stuecke).siegel
+    stuecke[2]["klaeren"] = True
+    stand = spiel.stand(stuecke)
+    assert not stand.siegel and stand.offen == 1 and stand.klaeren == 1 and stand.fragen == 0
+    assert spiel.drache(stuecke).besiegt  # kein Kampf ohne Ende: die Karte ist ein Treffer
+    staende = spiel.provinzen(reich(Profil(jahr=2025)), stuecke)
+    erreicht = {e.key for e in spiel.erfolge(stuecke, staende) if e.erreicht}
+    assert "drachenbaendigerin" not in erreicht and "mutig-gefragt" in erreicht
+    a = spiel.auftrag(2025, staende, spiel.drache(stuecke), 0, stuecke, selbst=True)
+    assert a.titel == "Klär deine offenen Fragen" and a.ziel == "/steuer/2025/sieg#klaeren"
+    # Eine geklärte Karte (Beleg abgelegt) zählt wieder, auch wenn die Markierung noch dran ist
+    stuecke[2]["status"] = "gesammelt"
+    assert spiel.stand(stuecke).siegel
+
+
+def test_zweites_ende_ich_mache_es_selbst(client, ws):
+    """Marie (2026-11-28): Am Ende wählt man Beraterin oder selbst. Selbst: keine Mail, eine
+    Liste zum Klären mit Hilfe, und Abhaken statt Senden."""
+    import zipfile
+
+    fragebogen(client, teil1={"name": "Kim"}, teil2={"m_freiberuflich_0": "1"})
+    conn = quest.ensure_schema(store.connect(ws.db))
+    pflicht = spiel.pflicht(quest.stuecke(conn, 2025))
+    (ws.root / "beleg.pdf").write_bytes(b"%PDF beleg")
+    quest.sammeln(conn, ws.root, pflicht[0]["id"], ws.root / "beleg.pdf")
+    for s in pflicht[1:]:
+        quest.setze_status(conn, s["id"], "gibts_nicht")
+    frage = pflicht[1]
+    quest.setze_status(conn, frage["id"], "fragen", "Zählt die Bahncard?")
+    sieg = client.get("/steuer/2025/sieg").text
+    assert "Goldenes Zeitalter!" in sieg or "Silber-Sieg!" in sieg
+    assert "Ich mache die Erklärung selbst" in sieg and 'id="brief"' in sieg
+
+    page = post(client, "/steuer/2025/weg", weg="selbst")
+    assert "Gut, du machst die Erklärung selbst. 1 Frage klärst du noch" in page.text
+    assert Profil.load(quest.profil_datei(ws.root, 2025)).selbst
+    assert "Drache besiegt!" in page.text and "Goldenes Zeitalter!" not in page.text
+    assert 'id="brief"' not in page.text and 'id="klaeren"' in page.text
+    assert "Zählt die Bahncard?" in page.text and "Mein ELSTER" in page.text
+    assert "Lohnsteuerhilfeverein" in page.text
+    # Abhaken geht erst mit gepackter Fundkiste
+    assert 'disabled title="Erst die Fundkiste packen"' in page.text
+    post(client, "/steuer/2025/truhe", schloss="ohne")
+    with zipfile.ZipFile(quest.ordner(ws.root, 2025) / "Steuer-2025-Kim.zip") as zf:
+        assert f"{frage['name']}: noch zu klären" in zf.read("00 Inhaltsverzeichnis.txt").decode()
+    page = post(client, "/steuer/2025/selbst/fertig")
+    assert "Abgehakt: Du gibst 2025 selbst ab." in page.text
+    assert client.sent == []  # ohne Beraterin geht keine Mail auf
+
+    # Auf der Provinz steht die Karte als „Noch klären“, mit einem Weg, sie zu klären
+    gebiet = client.get(f"/steuer/2025/gebiet/{frage['gebiet']}?karte={frage['id']}").text
+    assert "Noch klären" in gebiet and "Geklärt: gibt's nicht" in gebiet
+    assert re.search(r"(\d) von \d erledigt", gebiet)[0] != "4 von 4 erledigt"  # ehrlich gezählt
+    assert "Macht meine Beraterin</button>" not in gebiet
+    post(client, f"/steuer/2025/stueck/{frage['id']}/status", status="gibts_nicht")
+    sieg = client.get("/steuer/2025/sieg").text
+    assert "Keine offenen Fragen" in sieg and "Drache besiegt!" not in sieg
+
+    # Zurück zur Beraterin: Der Brief ist wieder da
+    page = post(client, "/steuer/2025/weg", weg="beraterin")
+    assert 'id="brief"' in page.text and not Profil.load(quest.profil_datei(ws.root, 2025)).selbst

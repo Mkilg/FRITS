@@ -144,6 +144,9 @@ class Profil:
     beraterin_geteilt: list[str] = field(default_factory=list)
     beraterin_von: int = 0  # aus welchem Jahr die Beraterin übernommen wurde (0 = selbst getippt)
     namen: dict[str, str] = field(default_factory=dict)  # Gebiet -> eigener Name ("Lindenstraße")
+    # Keine Beraterin: Die Erklärung macht man selbst, z. B. mit ELSTER. Dann ist „Lieber fragen“
+    # erst erledigt, wenn die Frage geklärt ist (Marie, 2026-11-28).
+    selbst: bool = False
 
     @property
     def personen(self) -> list[str]:
