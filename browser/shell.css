@@ -36,12 +36,14 @@ h1, h2 { font-family: var(--schrift); color: var(--eiche-tief); }
 .leiste .ort { white-space: nowrap; }
 .leiste .modell:empty, .leiste .stand:empty { display: none; }
 .leiste .stand { white-space: nowrap; }
+.leiste .stand.frisch { color: var(--moos-dunkel); font-weight: 600; }
 .leiste #sichern.faellig { background: var(--ocker); border-color: var(--ocker-dunkel); color: var(--eiche-tief); font-weight: 600; }
 .leiste .modell button { font-size: inherit; min-height: 28px; padding: 2px 8px; }
 .leiste .testversion-kurz a { color: var(--ocker-dunkel); font-weight: 600; text-decoration: none; white-space: nowrap; }
 .leiste .testversion-kurz a:hover { text-decoration: underline; }
+.leiste .kurz { display: none; } /* before the media blocks, so they can show it */
 @media (max-width: 1100px) {
-  .leiste .tv-lang { display: none; }
+  .leiste .tv-lang, .leiste .ort-lang { display: none; }
   .leiste .lang { display: none; }
   .leiste .kurz { display: inline; }
 }
@@ -57,8 +59,9 @@ h1, h2 { font-family: var(--schrift); color: var(--eiche-tief); }
 }
 .leiste button:hover, .leiste .knopf:hover { border-color: var(--ocker-dunkel); }
 .leiste .warnung { color: var(--wachs); font-weight: 600; }
-.leiste .kurz { display: none; }
 @media (max-width: 640px) {
+  /* Phone: one short line of status, one row of buttons, so the app keeps the screen. */
+  .leiste { gap: 4px 12px; font-size: 0.8rem; }
   .leiste .knoepfe { margin-left: 0; width: 100%; }
   .leiste .lang { display: none; }
   .leiste .kurz { display: inline; }

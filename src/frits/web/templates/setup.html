@@ -68,6 +68,9 @@ for item in result.items:
     <li>Die KI <strong>schlägt nur vor</strong>. Preise, Summen und Rechnungsnummern rechnet FRITS selbst.</li>
     <li>Nichts wird verschickt oder gelöscht, ohne dass <strong>du klickst</strong>.</li>
   </ul>
+  {% if im_browser() %}
+  <p class="hint">Du hast FRITS schon auf einem anderen Gerät oder in einem anderen Browser benutzt? Dann hol deine Daten zurück: <button type="button" class="quiet" data-sicherung-einspielen>Sicherung einspielen</button></p>
+  {% endif %}
 
   {% elif step == "choose_ai" %}
   {% for key, text in ai_choices.items() %}

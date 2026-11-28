@@ -146,6 +146,20 @@
     });
   }, true);
 
+  // ---------- Browser version: the backup buttons live in the bar around the app ----------
+  // A button in a page with data-sicherung-laden / data-sicherung-einspielen presses the
+  // matching button of that bar ("Sicherung herunterladen" / "Sicherung einspielen").
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-sicherung-laden], [data-sicherung-einspielen]");
+    if (!b) return;
+    e.preventDefault();
+    var id = b.hasAttribute("data-sicherung-laden") ? "sichern" : "einspielen";
+    try {
+      var ziel = window.parent !== window && window.parent.document.getElementById(id);
+      if (ziel) ziel.click();
+    } catch (err) { /* not inside FRITS im Browser */ }
+  });
+
   // ---------- Einwurf: hand FRITS something without a folder ----------
   // Drag files onto the page, press ⌘V to paste what was copied (photo, PDF, text from a mail),
   // or pick a file. Files are sent right away; text opens in the box first, so Fritz sees what

@@ -168,8 +168,12 @@ function sicherungStand() {
   const faellig = faelligkeit({ letzte, aenderungen: aenderungen(), erste: weiss("frits-erste-aenderung"), heuteIso: heute() });
   const t = tageSeit(letzte);
   const stand = $("sicherung-stand");
-  stand.textContent = faellig ? `Sicherung fällig: ${faellig}`
-    : letzte == null ? "" : t === 0 ? "Gesichert: heute" : t === 1 ? "Gesichert: gestern" : `Gesichert: vor ${t} Tagen`;
+  if (faellig) {
+    stand.textContent = "Sicherung fällig";
+    stand.append(Object.assign(document.createElement("span"), { className: "lang", textContent: `: ${faellig}` }));
+  } else {
+    stand.textContent = letzte == null ? "" : t === 0 ? "Gesichert: heute" : t === 1 ? "Gesichert: gestern" : `Gesichert: vor ${t} Tagen`;
+  }
   stand.classList.toggle("warnung", Boolean(faellig));
   $("sichern").classList.toggle("faellig", Boolean(faellig));
 }
@@ -322,11 +326,23 @@ async function sichern(name, optionen) {
   const answer = await anPython({ type: "sicherung" });
   const datei = new File([answer.body], name || `FRITS-Sicherung-${heute()}.zip`, { type: "application/zip" });
   if (teilenGeht(datei)) {
-    if (await sicherungAnbieten(datei, optionen)) gesichert();
+    if (await sicherungAnbieten(datei, optionen)) { gesichert(); bestaetigen("Sicherung gesichert ✓"); }
     return;
   }
   herunterladen(datei, datei.name);
   gesichert();
+  bestaetigen(IOS ? "Sicherung geladen ✓ (Dateien-App › Downloads)" : "Sicherung geladen ✓ (im Download-Ordner)");
+}
+
+// A short "done" in the bar, so a click on a button never goes unanswered.
+let bestaetigtTimer = null;
+function bestaetigen(text) {
+  const stand = $("sicherung-stand");
+  clearTimeout(bestaetigtTimer);
+  stand.textContent = text;
+  stand.classList.remove("warnung");
+  stand.classList.add("frisch");
+  bestaetigtTimer = setTimeout(() => { stand.classList.remove("frisch"); sicherungStand(); }, 8000);
 }
 
 async function einspielen(file) {
@@ -339,7 +355,9 @@ async function einspielen(file) {
   const bytes = await file.arrayBuffer();
   const answer = await anPython({ type: "einspielen", body: bytes }, [bytes]);
   gesichert(); // what is in FRITS now is exactly that backup
-  meldung("Sicherung eingespielt", `${answer.count} Dateien sind wieder da.`);
+  meldung("Sicherung eingespielt",
+    `Alles aus „${file.name}“ ist wieder da: Rechnungen, Kunden, Belege und Einstellungen (${answer.count} Dateien). ` +
+    "Dein KI-Schlüssel ist nie in einer Sicherung. Auf einem neuen Gerät trägst du ihn unter Einstellungen neu ein.");
   $("app").src = APP_PATH + "/";
 }
 

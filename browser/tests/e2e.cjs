@@ -210,7 +210,7 @@ async function step(name, fn) {
       backup = path.join(tmp, "sicherung.zip");
       await dl.saveAs(backup);
       assert.ok(fs.statSync(backup).size > 1000);
-      assert.equal(await page.locator("#sicherung-stand").innerText(), "Gesichert: heute");
+      assert.match(await page.locator("#sicherung-stand").innerText(), /Sicherung geladen ✓|Gesichert: heute/);
       assert.ok(!(await page.locator("#sichern.faellig").count()), "no reminder right after a backup");
     });
     await s.ctx.close();
@@ -318,6 +318,9 @@ async function step(name, fn) {
         assert.ok(m.bar < (width < 700 ? 140 : 60), `bar is ${m.bar}px high`);
         assert.ok(m.frame > m.inner * 0.75, "the app keeps most of the window");
         assert.ok(await v.page.locator("#testversion-link").isVisible(), "Testversion hint visible");
+        for (const knopf of ["#sichern", ".leiste label.knopf", "#info-knopf"]) {
+          assert.ok((await v.page.locator(knopf).innerText()).trim().length > 4, `${knopf} has a readable label at ${width}px`);
+        }
         await shot(v.page, `05-fenster-${width}`);
         await v.ctx.close();
       });
