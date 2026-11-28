@@ -43,6 +43,7 @@ from frits import (
     __version__,
     about,
     aufgaben,
+    beispiel,
     emails,
     euer,
     expenses,
@@ -509,6 +510,7 @@ def create_app(
             moods=_music_moods(),
             nav=nav,
             ai_on=ai_ready(current),
+            beispiel_aktiv=beispiel.aktiv(ws),
         )
         return templates.TemplateResponse(request, name, context)
 
@@ -657,10 +659,28 @@ def create_app(
                 quest_auftrag = None
             if quest_auftrag:
                 naechstes = "quest"
+        probier = beispiel.rundgang(ws, conn)
+        if probier:
+            # Kim's example workshop: Fritte is the guide, the list below says what to try
+            offen = sum(1 for p in probier if not p["fertig"])
+            if offen == len(probier):
+                moment = (
+                    "welcome",
+                    (
+                        "Das ist Kims Werkstatt, alles ausgedacht. Unten steht, was du "
+                        "ausprobieren kannst. Kaputt machen kannst du nichts."
+                    ),
+                )
+            elif offen:
+                moment = ("welcome", f"Gut gemacht! Noch {offen} Sachen zum Ausprobieren.")
+            else:
+                moment = ("done", "Du hast alles ausprobiert! Bereit für deine eigene Werkstatt?")
         return page(
             request,
             "home.html",
             naechstes=naechstes,
+            probier=probier,
+            beispiel_moeglich=naechstes == "angaben" and beispiel.ist_leer(ws, conn),
             quest_auftrag=quest_auftrag,
             drafts=drafts,
             overdue=overdue,
@@ -1974,6 +1994,9 @@ def create_app(
                 or ("number_pattern" if "pattern" in str(exc) else None),
             )
             return back("/settings")
+        if beispiel.angaben_gesperrt(ws, settings(), updated):
+            beispiel_gesperrt()
+            return back("/settings")
         updated.save(ws.settings_file)
         stil_gewaehlt(form)
         key = str(form.get("api_key", ""))
@@ -2367,6 +2390,7 @@ def create_app(
         expenses.init_db(ws.db)
         db()  # make sure the invoices table exists
         summary = euer.summarize(ws.db, year, settings().tax_mode)
+        beispiel.gesehen(ws, "euer")
         return page(request, "euer.html", year=year, summary=summary, this_year=today().year)
 
     @app.get("/euer/{year}.{kind}")
@@ -2522,6 +2546,7 @@ def create_app(
             "lern_nr": setup.LEARNING_STEPS.index(step) + 1 if step in setup.LEARNING_STEPS else 0,
             "bibliotheken": setup.bibliotheken() if step == "redaction_test" else [],
             "vorsaetze": haustier.VORSATZ,
+            "beispiel_moeglich": step == "welcome" and beispiel.ist_leer(ws, db()),
         }
         if step == "trick_document" and "demo" not in extra:
             try:  # no AI involved: show the result right away
@@ -2581,6 +2606,9 @@ def create_app(
                 or ("number_pattern" if "pattern" in str(exc) else None),
             )
             return back(f"/setup/{step}")
+        if beispiel.angaben_gesperrt(ws, current, updated):
+            beispiel_gesperrt()
+            return back(f"/setup/{step}")
         if step == "done":
             updated = replace(updated, setup_done=True)
         updated.save(ws.settings_file)
@@ -2638,6 +2666,51 @@ def create_app(
             flash("Alles eingerichtet.", cue="done")
             return back("/")
         return back(f"/setup/{following}")
+
+    # ----- Beispiel-Werkstatt: erst ausprobieren, dann eigene Daten -----
+
+    def beispiel_gesperrt() -> None:
+        flash(
+            "Das ist noch Kims Beispiel-Werkstatt: Name, Adresse und IBAN bleiben Kims. "
+            "Für deine eigenen Angaben räum zuerst das Beispiel weg.",
+            "error",
+            link=("/beispiel/ende", "Selbst loslegen"),
+        )
+
+    @app.post("/beispiel", dependencies=guarded)
+    def beispiel_anlegen():
+        conn = db()
+        if beispiel.aktiv(ws):
+            return back("/")
+        try:
+            beispiel.anlegen(ws, conn, settings(), today())
+        except (ValueError, BillingError):
+            flash(
+                "In deinem FRITS liegen schon eigene Sachen. Damit sich nichts vermischt, "
+                "gibt es die Beispiel-Werkstatt nur in einem leeren FRITS.",
+                "error",
+            )
+            return back("/")
+        # No flash: the strip on top and Fritte on Heute already say it (one message, once)
+        return back("/")
+
+    @app.get("/beispiel/ende", response_class=HTMLResponse)
+    def beispiel_ende_seite(request: Request):
+        if not beispiel.aktiv(ws):
+            return back("/")
+        return page(
+            request,
+            "beispiel_ende.html",
+            weg=beispiel.zusammenfassung(ws, db()),
+            beiseite=beispiel.STEUER_BEISEITE,
+        )
+
+    @app.post("/beispiel/ende", dependencies=guarded)
+    def beispiel_ende():
+        if beispiel.aktiv(ws):
+            beispiel.aufraeumen(ws, settings())
+            flash("Das Beispiel ist weggeräumt. Jetzt richten wir dein eigenes FRITS ein.")
+        return back("/setup/choose_ai")
 
     @app.post("/setup-spaeter", dependencies=guarded)
     def setup_later():

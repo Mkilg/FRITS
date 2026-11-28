@@ -870,3 +870,35 @@ button.info-i-knopf::after { content: ""; position: absolute; left: 50%; top: 50
 .bibliotheken li { margin: 0.3rem 0; }
 fieldset.vorsatz { border: 0; padding: 0; margin: 0 0 1rem; }
 fieldset.vorsatz legend { margin-bottom: 0.4rem; }
+/* Beispiel-Werkstatt: try FRITS with Kim's made-up workshop before typing anything of your own */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.beispiel-leiste { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; flex-wrap: wrap;
+  margin: 0 0 1rem; padding: 0.45rem 0.6rem 0.45rem 0.9rem; border: 1.5px dashed var(--ocker-dunkel); border-radius: var(--radius);
+  background: #fbefc4; --ink: var(--ink-papier); color: var(--ink); font-size: var(--fs-klein); }
+.beispiel-leiste .button { white-space: nowrap; }
+@media (max-width: 600px) { .beispiel-leiste { flex-wrap: nowrap; } .beispiel-leiste .breit-nur { display: none; } }
+.zwei-wege { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin: 0 0 1.2rem; }
+.zwei-wege .weg { display: flex; flex-direction: column; align-items: flex-start; padding: 0.9rem 1rem;
+  border: 1px solid var(--line); border-radius: 10px; background: #fffdf6; }
+.zwei-wege .weg:first-child { border: 1.5px solid var(--ocker); background: var(--warn-bg); }
+.zwei-wege h2 { font-size: var(--fs-gross); margin: 0 0 0.3rem; }
+.zwei-wege p { margin: 0 0 0.8rem; flex: 1; }
+@media (max-width: 600px) { .zwei-wege { grid-template-columns: 1fr; } }
+.beispiel-oder { margin: 0.7rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; font-size: var(--fs-klein); }
+.beispiel-oder button.quiet { text-decoration: underline; padding-left: 0; padding-right: 0; }
+.card.probier { border-left: 6px solid var(--moos); padding-top: 0.9rem; }
+.card.probier .kicker { margin: 0 0 0.5rem; font: 700 var(--fs-mini)/1 var(--schrift); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--moos-dunkel); }
+.probier-liste { list-style: none; margin: 0; padding: 0; }
+.probier-liste li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.45rem 0; }
+.probier-liste li + li { border-top: 1px solid var(--line); }
+.probier-liste .haken { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  border: 1.5px solid var(--moos); color: var(--moos-dunkel); font-weight: 700; font-size: var(--fs-klein); }
+.probier-liste li.fertig .haken { background: var(--moos); color: #fff; }
+.probier-liste li.fertig a { color: var(--muted); }
+.probier-liste a { font-weight: 600; }
+.probier-liste .muted { font-size: var(--fs-klein); }
+.probier-ende { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  margin-top: 0.7rem; padding-top: 0.8rem; border-top: 1.5px dashed var(--line); }
+.probier-ende p { margin: 0; flex: 1 1 16rem; }
+@media (pointer: coarse) { .probier-liste a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem 0; } }

@@ -16,6 +16,12 @@
   <h2>Deine Angaben eintragen</h2>
   <p>Name, Adresse, IBAN und Stundensatz, für jede Rechnung.</p>
   <a class="button primary" href="/settings">Angaben eintragen</a>
+  {% if beispiel_moeglich %}
+  <form method="post" action="/beispiel" class="beispiel-oder">
+    <input type="hidden" name="token" value="{{ token }}">
+    <span class="muted">Oder erst mal schauen, wie es sich anfühlt:</span> <button class="quiet">Mit Beispieldaten ausprobieren</button>
+  </form>
+  {% endif %}
   {% elif naechstes == "ansehen" %}
   <h2>Bitte einmal ansehen</h2>
   <ul class="plain">
@@ -62,6 +68,24 @@
   {% endif %}
   {% endif %}
 </section>
+
+{% if probier %}
+{# Kim's example workshop: five things worth trying once, each ticks itself when it happened #}
+{% set geschafft = probier | selectattr("fertig") | list | length %}
+<section class="card probier" id="probier">
+  <p class="kicker">Probier mal · {{ geschafft }} von {{ probier | length }}</p>
+  <ol class="probier-liste">
+    {% for p in probier %}
+    <li class="{{ 'fertig' if p.fertig }}"><span class="haken" aria-hidden="true">{{ "✓" if p.fertig else loop.index }}</span>
+      <span><a href="{{ p.ziel }}">{{ p.text }}</a>{% if p.fertig %}<span class="sr-only"> (erledigt)</span>{% endif %}<br><span class="muted">{{ p.warum }}</span></span></li>
+    {% endfor %}
+  </ol>
+  <div class="probier-ende">
+    <p>{% if geschafft == probier | length %}<strong>Alles ausprobiert.</strong> {% endif %}Genug gesehen? Dann räum das Beispiel weg und richte dein eigenes FRITS ein.</p>
+    <a class="button" href="/beispiel/ende">Selbst loslegen</a>
+  </div>
+</section>
+{% endif %}
 
 <section class="card eingang">
   <h2>Eingang</h2>
