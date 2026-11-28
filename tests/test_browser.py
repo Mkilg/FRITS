@@ -245,10 +245,10 @@ def test_backup_page_in_the_browser_points_to_the_download(app, monkeypatch):
     # The Mac page asks for a USB stick and a password; in the browser a backup is a ZIP download.
     monkeypatch.setattr(umgebung, "IM_BROWSER", True)
     html = get(app, "/sicherung")["body"].decode()
-    assert "data-browser-sichern" in html and "data-browser-einspielen" in html
+    assert "data-sicherung-laden" in html and "data-sicherung-einspielen" in html
     assert "/Volumes" not in html and "Passwort" not in html
     feierabend = get(app, "/feierabend")["body"].decode()
-    assert "data-browser-sichern" in feierabend
+    assert "data-sicherung-laden" in feierabend
     assert 'href="/FRITS/app/sicherung">Einrichten' not in feierabend
     monkeypatch.setattr(umgebung, "IM_BROWSER", False)
-    assert "data-browser-sichern" not in get(app, "/sicherung")["body"].decode()
+    assert "data-sicherung-laden" not in get(app, "/sicherung")["body"].decode()

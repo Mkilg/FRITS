@@ -95,20 +95,6 @@
     if (input) { input.value = b.getAttribute("data-fill"); input.focus(); }
   });
 
-  // ---------- Browser version: backup buttons inside the app use the bar below ----------
-  // The frame and the page around it share one address, so a click here presses the bar's button
-  // (download the backup / pick a backup to restore). The Mac app never shows these buttons.
-  document.addEventListener("click", function (e) {
-    var b = e.target.closest && e.target.closest("[data-browser-sichern], [data-browser-einspielen]");
-    if (!b) return;
-    var ziel = null;
-    try {
-      ziel = window.parent.document.getElementById(b.hasAttribute("data-browser-sichern") ? "sichern" : "einspielen");
-    } catch (err) { /* not inside the browser page */ }
-    if (ziel) { ziel.click(); if (b.hasAttribute("data-browser-sichern")) b.textContent = "✓ Sicherung kommt in den Download-Ordner"; }
-    else b.insertAdjacentText("afterend", " Nimm den Knopf unten in der Leiste.");
-  });
-
   // ---------- Einwurf: hand FRITS something without a folder ----------
   // Drag files onto the page, press ⌘V to paste what was copied (photo, PDF, text from a mail),
   // or pick a file. Files are sent right away; text opens in the box first, so Fritz sees what
