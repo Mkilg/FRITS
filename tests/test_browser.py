@@ -63,6 +63,35 @@ def test_redirects_stay_inside_the_frame(app):
         assert location.startswith(PREFIX + "/")
 
 
+def test_hidden_back_fields_lose_the_prefix_on_the_way_in():
+    strip = asgi.strip_prefix_from_form
+    form = "application/x-www-form-urlencoded"
+    assert (
+        strip(b"token=x&back=%2FFRITS%2Fapp%2Fdrafts%2F1", form, PREFIX)
+        == b"token=x&back=%2Fdrafts%2F1"
+    )
+    assert strip(b"back=/FRITS/app/drafts/1&a=b", form, PREFIX) == b"back=/drafts/1&a=b"
+    assert strip(b"back=%2FFRITS%2Fapp", form, PREFIX) == b"back=%2F"
+    assert strip(b"name=%2FFRITS%2Fapplaus", form, PREFIX) == b"name=%2FFRITS%2Fapplaus"
+    assert (
+        strip(b"notiz=Siehe+%2FFRITS%2Fapp%2Fx", form, PREFIX) == b"notiz=Siehe+%2FFRITS%2Fapp%2Fx"
+    )
+    multi = b'--b\r\nContent-Disposition: form-data; name="back"\r\n\r\n/FRITS/app/steuer/2026\r\n--b--\r\n'
+    assert b"\r\n\r\n/steuer/2026\r\n" in strip(multi, "multipart/form-data; boundary=b", PREFIX)
+    assert strip(b"back=/FRITS/app/x", "text/plain", PREFIX) == b"back=/FRITS/app/x"
+
+
+def test_new_customer_from_a_draft_lands_on_the_draft_in_the_browser(app):
+    form = "application/x-www-form-urlencoded"
+    page = get(app, "/customers/new?back=/drafts/1")["body"].decode()
+    assert f'value="{PREFIX}/drafts/1"' in page  # how the page hands it back
+    token = page.split('name="token" value="', 1)[1].split('"', 1)[0]
+    body = f"token={token}&name=VHS+Bamberg&back=%2FFRITS%2Fapp%2Fdrafts%2F1".encode()
+    answer = get(app, "/customers", method="POST", body=body, headers=[("content-type", form)])
+    assert answer["status"] == 303
+    assert dict(answer["headers"])["location"] == PREFIX + "/drafts/1"
+
+
 def test_add_prefix_leaves_text_and_external_links_alone():
     html = (
         '<a href="/invoices">R</a> <a href="https://example.com/x">E</a> '
@@ -210,3 +239,16 @@ def test_own_details_reads_names_from_the_browser_model():
     nlp = runtime.BrowserNER(FakeServices({"Fritz Beispiel": "PER", "Hamburg": "LOC"}))
     details = setup.own_details(text, nlp)
     assert details.get("name") == "Fritz Beispiel"
+
+
+def test_backup_page_in_the_browser_points_to_the_download(app, monkeypatch):
+    # The Mac page asks for a USB stick and a password; in the browser a backup is a ZIP download.
+    monkeypatch.setattr(umgebung, "IM_BROWSER", True)
+    html = get(app, "/sicherung")["body"].decode()
+    assert "data-browser-sichern" in html and "data-browser-einspielen" in html
+    assert "/Volumes" not in html and "Passwort" not in html
+    feierabend = get(app, "/feierabend")["body"].decode()
+    assert "data-browser-sichern" in feierabend
+    assert 'href="/FRITS/app/sicherung">Einrichten' not in feierabend
+    monkeypatch.setattr(umgebung, "IM_BROWSER", False)
+    assert "data-browser-sichern" not in get(app, "/sicherung")["body"].decode()
