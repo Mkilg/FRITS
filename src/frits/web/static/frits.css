@@ -328,8 +328,9 @@ body.frits-einblenden main { animation: frits-einblenden 0.8s ease-out; }
   body.frits-ausblenden main { transition: none; }
   body.frits-einblenden main { animation: none; }
 }
-.lesson { background: #f3f7fb; border: 1px solid #d6e2ee; border-radius: 10px; padding: 0.8rem 1rem; margin: 1rem 0; }
-.lesson.ok { background: #eef6ef; border-color: #c7dfcb; }
+/* Sanne (Runde 2): the cool blue-grey box looked like it came from another app. Warm paper with an ochre edge. */
+.lesson { background: var(--papier); border: 1px solid #e8d6ae; border-left: 3px solid var(--ocker); border-radius: var(--radius); padding: 0.8rem 1rem; margin: 1rem 0; }
+.lesson.ok { background: #eef6ef; border-color: #c7dfcb; border-left-color: var(--moos); }
 .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
 .compare pre, .setup > pre, .lesson pre { white-space: pre-wrap; background: var(--bg); padding: 0.7rem; border-radius: 8px; font-size: var(--fs-klein); }
 pre.redacted { background: #f3f0ff; }
@@ -745,7 +746,10 @@ nav.reiter { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 1.1rem; fl
 nav.reiter a { padding: 0.4rem 1rem; border-radius: 999px; background: var(--papierkarte); border: 1px solid #e8d6ae;
   color: var(--ink); text-decoration: none; font-size: var(--fs-text); box-shadow: 0 2px 6px rgba(20, 10, 2, .25); }
 nav.reiter a:hover { background: var(--papier); }
-nav.reiter a[aria-current="page"] { background: var(--fry); border-color: var(--ocker-dunkel); font-weight: 600; }
+/* Sanne (Runde 2): gold means "the one action on this page". The open tab is paper with a dark
+   oak rim, so on Rechnungen the gold pill is only the button you press. */
+nav.reiter a[aria-current="page"] { background: var(--papier); border: 2px solid var(--eiche-tief); color: var(--eiche-tief);
+  font-weight: 700; padding: calc(0.4rem - 1px) calc(1rem - 1px); box-shadow: 0 2px 6px rgba(20, 10, 2, .25), inset 0 -3px 0 var(--eiche-dunkel); }
 nav.reiter a::before { content: none !important; }
 /* "Frag FRITS": the one chat, always one click away */
 .top-actions a.frag { white-space: nowrap; }
@@ -763,14 +767,15 @@ nav.reiter a::before { content: none !important; }
 .card.als-naechstes .fritte-wartet { margin: 0.6rem 0 0; font-size: var(--fs-klein); }
 /* Settings in folds: the title and the current value on one line, the fields inside */
 .einstellungen-intro { margin: -0.3rem 0 1rem; color: var(--muted); }
-h2.fach-gruppe { font-size: var(--fs-text); margin: 1.4rem 0 0.5rem; color: var(--kopf); letter-spacing: 0.02em; }
+/* Sanne (Runde 2): the group heading is bigger than the folds below it, like every h2 */
+h2.fach-gruppe { font-size: var(--fs-gross); margin: 1.4rem 0 0.5rem; color: var(--kopf); letter-spacing: 0.02em; }
 details.card.fach { padding: 0; margin-bottom: 0.6rem; }
 details.card.fach > summary { display: flex; align-items: baseline; gap: 0.5rem 1rem; flex-wrap: wrap; padding: 0.9rem 1.2rem;
   cursor: pointer; list-style: none; }
 details.card.fach > summary::-webkit-details-marker { display: none; }
 details.card.fach > summary::before { content: "▸"; color: var(--ocker-dunkel); transition: transform .15s; display: inline-block; }
 details.card.fach[open] > summary::before { transform: rotate(90deg); }
-.fach-titel { font: 700 var(--fs-gross) var(--schrift); color: var(--kopf); }
+.fach-titel { font: 700 var(--fs-text) var(--schrift); color: var(--kopf); }
 .fach-stand { color: var(--muted); font-size: var(--fs-klein); margin-left: auto; text-align: right; }
 details.card.fach[open] > summary { border-bottom: 1px dashed var(--line); }
 details.card.fach > :not(summary) { margin-left: 1.2rem; margin-right: 1.2rem; }

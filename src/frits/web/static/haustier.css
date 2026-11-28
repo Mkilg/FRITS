@@ -158,7 +158,9 @@
 .spiel-kopf h1 { margin: 0; }
 .spiel-reiter { display: flex; gap: .3rem; flex: initial; }
 .spiel-reiter a { padding: .3rem .8rem; border-radius: 999px; border: 1px solid var(--papier-schatten); background: var(--papier); color: var(--ink); text-decoration: none; }
-.spiel-reiter a[aria-current="page"] { background: var(--ocker); border-color: var(--ocker-dunkel); }
+/* Sanne (Runde 2): gold is only for the button you press; the open tab has a dark oak rim (as nav.reiter) */
+.spiel-reiter a[aria-current="page"] { background: var(--papier); border: 2px solid var(--eiche-tief); color: var(--eiche-tief); font-weight: 700;
+  padding: calc(.3rem - 1px) calc(.8rem - 1px); box-shadow: inset 0 -3px 0 var(--eiche-dunkel); }
 .kopf-salz { margin: 0 0 0 auto; }
 .fritte-ecke .wartet { font-weight: 600; color: var(--terrakotta-dunkel); }
 button.gross { font-size: var(--fs-gross); padding: .7rem 1.6rem; }
