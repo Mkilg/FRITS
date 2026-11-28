@@ -66,6 +66,9 @@
 </header>
 {% set cues = flashes | selectattr("cue") | map(attribute="cue") | list %}
 <main{% if cues and sounds %} data-cue="{{ cues[-1] }}"{% endif %}>
+  {% if beispiel_aktiv and not nav.startswith("/beispiel") and nav != "/" %}{# Heute has the "Probier mal" card instead #}
+  <div class="beispiel-leiste" role="note"><span><strong>Beispiel-Werkstatt:</strong> Alles hier ist ausgedacht.<span class="breit-nur"> Probier ruhig alles aus.</span></span> <a class="button tiny" href="/beispiel/ende">Selbst loslegen</a></div>
+  {% endif %}
   {% block flashes %}
   {# Lena (Runde 82): bei 320×568 lag die Warnung unter dem „Gebucht“-Kasten, hinter der Tab-Leiste. Warnungen zuerst. #}
   {% for f in (flashes | selectattr("kind", "equalto", "warnung") | list) + (flashes | rejectattr("kind", "equalto", "warnung") | list) %}{% if f.text %}
@@ -77,6 +80,7 @@
 </main>
 <footer class="bottom">
   {% if settings.strict_local %}Strikter Modus: Nur die lokale KI wird benutzt.
+  {% elif nav.startswith("/setup") and not settings.setup_done %}FRITS läuft nur auf diesem Gerät. Deine Daten bleiben hier.
   {% elif not ai_on %}Noch keine KI eingerichtet: FRITS arbeitet ohne. Einrichten unter <a href="/settings">Einstellungen</a>.
   {% else %}KI: {{ providers.get(settings.provider, settings.provider) }}. Namen, Adressen und Kontonummern werden vorher auf diesem Computer geschwärzt.{% endif %}
 </footer>
