@@ -617,7 +617,14 @@ def create_app(
             return back("/setup/welcome")
         drafts = _open_drafts(conn, current, today().year)
         invoices = list_invoices(conn, today())
-        overdue = [i for i in invoices if i["status"] == "überfällig"]
+        # A reminder with a new due date that hasn't passed yet: nothing to do until then,
+        # so Heute doesn't ask for the same reminder again (seen in the Beispiel-Werkstatt).
+        overdue = [
+            i
+            for i in invoices
+            if i["status"] == "überfällig"
+            and not (i["reminded_until"] and i["reminded_until"] >= today().isoformat())
+        ]
         waiting = _inbox_files(ws)
         check_me = _check_me_files(ws)
         receipts = open_receipts(conn)

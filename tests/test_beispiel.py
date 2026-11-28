@@ -139,3 +139,19 @@ def test_works_early_in_january(tmp_path):
     data = beispiel.anlegen(ws, conn, Settings(), date(2027, 1, 10))
     assert data["bezahlt"] == "2026-0001" and data["offen"] == "2027-0001"
     assert data["euer_jahr"] == 2026
+
+
+def test_after_a_reminder_heute_does_not_ask_for_it_again(client, leer):
+    post(client, "/beispiel")
+    data = beispiel._marke(leer)
+    assert "Erinnerung vorbereiten" not in client.get("/").text  # the draft comes first
+    approve(
+        store.connect(leer.db),
+        data["entwurf"],
+        Settings.load(leer.settings_file),
+        leer.invoices,
+        HEUTE,
+    )
+    assert "Bäckerei Sonnenschein hat noch nicht bezahlt" in client.get("/").text
+    post(client, f"/invoices/{data['ueberfaellig']}/remind")
+    assert "Bäckerei Sonnenschein hat noch nicht bezahlt" not in client.get("/").text
