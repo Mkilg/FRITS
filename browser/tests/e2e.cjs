@@ -89,7 +89,21 @@ async function openFrits(profile, viewport = { width: 1440, height: 900 }, hash 
   }
   const t0 = Date.now();
   await page.goto(BASE + hash);
-  await page.waitForSelector("#app:not([hidden])", { timeout: 180000 });
+  try {
+    await page.waitForSelector("#app:not([hidden])", { timeout: 120000 });
+  } catch (err) {
+    // Say where the start got stuck, then try once more like a person would (reload).
+    const stand = await page.evaluate(() => ({
+      laden: document.getElementById("laden")?.innerText.replace(/\s+/g, " ").slice(0, 300),
+      controller: Boolean(navigator.serviceWorker?.controller),
+      isoliert: self.crossOriginIsolated,
+      neu: sessionStorage.getItem("frits-neu"),
+    })).catch((e) => String(e));
+    console.log("    Start hängt:", JSON.stringify(stand));
+    await page.reload();
+    await page.waitForSelector("#app:not([hidden])", { timeout: 120000 });
+    console.log("    nach Neuladen gestartet");
+  }
   const startMs = Date.now() - t0;
   const frame = () => page.frames().find((f) => f.url().includes("/FRITS/app"));
   for (let i = 0; i < 100 && !frame(); i++) await page.waitForTimeout(100);
