@@ -21,6 +21,19 @@ from frits.settings import Settings
 FONTS = files("frits") / "assets" / "fonts"
 log = logging.getLogger(__name__)
 
+# Gedämpfte FRITS-Farben für Papier (Tester-Runde 2026-11-28, Sanne: „sieht aus wie ein Formular“)
+TINTE = (36, 57, 92)  # Überschriften und Beträge
+GRAU = (95, 99, 110)  # Beschriftungen, Absender, Fußzeile
+OCKER = (217, 164, 65)  # die eine Linie unter dem Titel
+CREME = (246, 236, 210)  # Kopf der Tabelle
+LINIE = (217, 201, 162)  # feine Trennlinien
+
+
+def iban_lesbar(iban: str) -> str:
+    """DE02120300000000202051 -> DE02 1203 0000 0000 2020 51, wie auf jeder Bankkarte."""
+    roh = "".join(iban.split()).upper()
+    return " ".join(roh[i : i + 4] for i in range(0, len(roh), 4))
+
 
 def eur(value: Decimal) -> str:
     """German number format: 1.234,50 €"""
@@ -142,11 +155,8 @@ def render_reminder(
 
     pdf = _start(settings, invoice["customer"], customer_address)
     title = "Zahlungserinnerung" if level == 1 else f"{level}. Zahlungserinnerung"
-    pdf.set_font("DejaVu", "B", 16)
-    pdf.cell(0, 9, title, new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", size=10)
-    pdf.cell(45, 6, "Datum")
-    pdf.cell(0, 6, _de(issued), new_x="LMARGIN", new_y="NEXT")
+    _title(pdf, title)
+    _facts(pdf, [("Datum", _de(issued))])
     pdf.ln(6)
     issue = date.fromisoformat(invoice["issue_date"])
     middle = reminder_text(
@@ -155,7 +165,7 @@ def render_reminder(
     middle[-1] = middle[-1].replace(" und geben Sie", " auf das unten genannte Konto und geben Sie")
     text = ["Guten Tag,", *middle, "Vielen Dank und freundliche Grüße", settings.name]
     for paragraph in text:
-        pdf.multi_cell(0, 6, paragraph, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 6, paragraph, align="L", new_x="LMARGIN", new_y="NEXT")
         pdf.ln(3)
     return _finish(pdf, path, settings)
 
@@ -169,10 +179,15 @@ class _Paper(FPDF):
 
     def footer(self) -> None:
         self.set_y(-38)
+        self.set_draw_color(*LINIE)
+        self.set_line_width(0.2)
+        self.line(self.l_margin, self.get_y() - 2, self.w - self.r_margin, self.get_y() - 2)
         self.set_font("DejaVu", size=8)
+        self.set_text_color(*GRAU)
         for text in self.footer_lines:
             self.cell(0, 4.5, text, align="C", new_x="LMARGIN", new_y="NEXT")
         self.cell(0, 4.5, f"Seite {self.page_no()} von {{nb}}", align="C")
+        self.set_text_color(0, 0, 0)
 
 
 def _footer_lines(settings: Settings) -> list[str]:
@@ -190,7 +205,7 @@ def _footer_lines(settings: Settings) -> list[str]:
                 x
                 for x in (
                     settings.bank,
-                    f"IBAN {settings.iban}" if settings.iban else "",
+                    f"IBAN {iban_lesbar(settings.iban)}" if settings.iban else "",
                     f"BIC {settings.bic}" if settings.bic else "",
                 )
                 if x
@@ -214,15 +229,54 @@ def _start(
     pdf.add_font("DejaVu", style="B", fname=str(FONTS / "DejaVuSans-Bold.ttf"))
     pdf.add_page()
     sender = settings.company or settings.name
-    pdf.set_font("DejaVu", size=8)
-    pdf.cell(0, 5, f"{sender} · {settings.address}", new_x="LMARGIN", new_y="NEXT")
+    # Absenderblock oben rechts, wie auf einem Briefbogen
+    kopf = [x.strip() for x in (settings.address or "").split(",") if x.strip()]
+    kopf += [x for x in (settings.email, settings.phone) if x]
+    pdf.set_xy(pdf.w - pdf.r_margin - 75, 15)
+    pdf.set_font("DejaVu", "B", 11)
+    pdf.set_text_color(*TINTE)
+    pdf.cell(75, 6, sender, align="R", new_x="LEFT", new_y="NEXT")
+    if settings.company and settings.name and settings.company != settings.name:
+        kopf.insert(0, settings.name)
+    pdf.set_font("DejaVu", size=8.5)
+    pdf.set_text_color(*GRAU)
+    for line in kopf:
+        pdf.cell(75, 4.3, line, align="R", new_x="LEFT", new_y="NEXT")
+    # Anschriftfeld: Rücksendezeile klein und grau, darunter die Anschrift (Fenster bei 45 mm)
+    pdf.set_xy(pdf.l_margin, max(pdf.get_y() + 4, 45))
+    pdf.set_font("DejaVu", size=7)
+    pdf.cell(85, 4, f"{sender} · {settings.address}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(2)
+    pdf.set_text_color(0, 0, 0)
     pdf.set_font("DejaVu", size=11)
     head = [customer_name or "", *([f"z. Hd. {contact}"] if contact else [])]
     for line in [*head, *(customer_address or "").split(", ")]:
         pdf.cell(0, 6, line, new_x="LMARGIN", new_y="NEXT")
-    pdf.ln(12)
+    pdf.set_y(max(pdf.get_y() + 12, 100))
     return pdf
+
+
+def _title(pdf: FPDF, title: str) -> None:
+    """Der Titel in Tinte mit einer feinen ockerfarbenen Linie darunter."""
+    pdf.set_font("DejaVu", "B", 17)
+    pdf.set_text_color(*TINTE)
+    pdf.cell(0, 9, title, new_x="LMARGIN", new_y="NEXT")
+    pdf.set_draw_color(*OCKER)
+    pdf.set_line_width(0.6)
+    pdf.line(pdf.l_margin, pdf.get_y() + 1, pdf.l_margin + 30, pdf.get_y() + 1)
+    pdf.set_text_color(0, 0, 0)
+    pdf.ln(5)
+
+
+def _facts(pdf: FPDF, facts: list[tuple[str, str]]) -> None:
+    """Nummer, Datum und Co.: Beschriftung grau, Wert schwarz."""
+    for label, value in facts:
+        pdf.set_font("DejaVu", size=9)
+        pdf.set_text_color(*GRAU)
+        pdf.cell(45, 6, label)
+        pdf.set_font("DejaVu", size=10)
+        pdf.set_text_color(0, 0, 0)
+        pdf.cell(0, 6, value, new_x="LMARGIN", new_y="NEXT")
 
 
 def _finish(pdf: FPDF, path: Path, settings: Settings) -> Path:
@@ -248,12 +302,8 @@ def _document(
     elif draft.customer_ust_id and draft.customer_tax == "drittland":
         facts = [*facts, ("UID / Steuernr. Kunde", draft.customer_ust_id)]
 
-    pdf.set_font("DejaVu", "B", 16)
-    pdf.cell(0, 9, title, new_x="LMARGIN", new_y="NEXT")
-    pdf.set_font("DejaVu", size=10)
-    for label, value in facts:
-        pdf.cell(45, 6, label)
-        pdf.cell(0, 6, value, new_x="LMARGIN", new_y="NEXT")
+    _title(pdf, title)
+    _facts(pdf, facts)
     pdf.ln(6)
 
     # Line items
@@ -268,10 +318,16 @@ def _document(
         else ("Leistung", "Menge", "Einzelpreis", "Betrag")
     )
     standard = sums.vat_rate if sums.vat_rate is not None else Decimal(0)
-    pdf.set_font("DejaVu", "B", 10)
+    pdf.set_font("DejaVu", "B", 9)
+    pdf.set_fill_color(*CREME)
+    pdf.set_text_color(*TINTE)
     for text, w in zip(heads, cols, strict=True):
-        pdf.cell(w, 8, text, border="B", align="L" if text == "Leistung" else "R")
+        pdf.cell(w, 8, text, fill=True, align="L" if text == "Leistung" else "R")
     pdf.ln()
+    pdf.ln(1)
+    pdf.set_text_color(0, 0, 0)
+    pdf.set_draw_color(*LINIE)
+    pdf.set_line_width(0.2)
     pdf.set_font("DejaVu", size=10)
     for line in draft.lines:
         # The whole description is printed, wrapped if needed: it is the "Art der Leistung".
@@ -290,12 +346,22 @@ def _document(
             pdf.cell(cols[3], 6, f"{qty(rate)} %", align="R")
         pdf.cell(cols[-1], 6, eur(line.net), align="R")
         pdf.set_xy(pdf.l_margin, top + height)
+        pdf.line(pdf.l_margin, pdf.get_y(), pdf.l_margin + width, pdf.get_y())
+        pdf.ln(1)
     pdf.ln(2)
 
     def total_row(label: str, value: Decimal, bold: bool = False) -> None:
-        pdf.set_font("DejaVu", "B" if bold else "", 10)
+        if bold:  # der Gesamtbetrag: Linie darüber, etwas größer, in Tinte
+            pdf.set_draw_color(*TINTE)
+            pdf.set_line_width(0.4)
+            links = pdf.l_margin + sum(cols[:-2])
+            pdf.line(links, pdf.get_y() + 0.5, pdf.l_margin + width, pdf.get_y() + 0.5)
+            pdf.ln(1.5)
+            pdf.set_text_color(*TINTE)
+        pdf.set_font("DejaVu", "B" if bold else "", 11 if bold else 10)
         pdf.cell(sum(cols[:-1]), 7, label, align="R")
         pdf.cell(cols[-1], 7, eur(value), align="R", new_x="LMARGIN", new_y="NEXT")
+        pdf.set_text_color(0, 0, 0)
 
     if sums.vat_rate is not None:
         if len(sums.groups) > 1:  # several rates: net and VAT per rate (§ 14 Abs. 4 Nr. 7, 8)
@@ -311,8 +377,10 @@ def _document(
     pdf.ln(6)
 
     pdf.set_font("DejaVu", size=10)
+    # Linksbündig: Blocksatz riss bei schmalen Spalten Lücken zwischen die Wörter (Sanne)
     if sums.note:
-        pdf.multi_cell(0, 6, sums.note, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 6, sums.note, align="L", new_x="LMARGIN", new_y="NEXT")
+        pdf.ln(2)
     for paragraph in closing:
-        pdf.multi_cell(0, 6, paragraph, new_x="LMARGIN", new_y="NEXT")
+        pdf.multi_cell(0, 6, paragraph, align="L", new_x="LMARGIN", new_y="NEXT")
     return _finish(pdf, path, settings)
