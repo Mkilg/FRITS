@@ -290,6 +290,7 @@ async function step(name, fn) {
       assert.match(await w.page.locator("#sicherung-stand").innerText(), /Sicherung fällig: seit \d+ Tagen/);
       assert.ok(await w.page.locator("#sichern.faellig").count(), "the backup button stands out");
       await w.page.click("#info-knopf");
+      await w.page.waitForFunction(() => /Sicherung/.test(document.getElementById("info-speicher").textContent));
       assert.match(await w.page.locator("#info-speicher").innerText(), /Letzte Sicherung: 01\.01\.2020/);
       await w.page.click("#info button");
       await w.page.evaluate(() => localStorage.setItem("frits-aenderungen", "0"));

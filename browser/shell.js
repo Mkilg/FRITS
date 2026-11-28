@@ -14,6 +14,7 @@ const SAFARI = IOS || (/Safari\//.test(UA) && !/Chrome|Chromium|CriOS|FxiOS|Edgi
 const ALS_APP = matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
 const HANDY = IOS || /Android|Mobile/.test(UA);
 document.documentElement.classList.toggle("ios", IOS);
+document.documentElement.classList.toggle("safari", SAFARI);
 
 // Small notes about this browser (last backup, hints shown). Private windows may refuse them.
 function merke(key, wert) {
@@ -183,8 +184,8 @@ async function speicherInfo() {
   let text = dauerhaft
     ? "Dieser Browser hat zugesagt, die FRITS-Daten nicht von selbst zu löschen."
     : SAFARI && !ALS_APP
-      ? "Safari löscht die Daten, wenn du FRITS 7 Tage lang nicht öffnest. Darum: Sicherung herunterladen."
-      : "Der Browser darf die Daten löschen, wenn das Gerät sehr voll ist. Darum: Sicherung herunterladen.";
+      ? "Safari kann die Daten löschen (mehr dazu im nächsten Punkt)."
+      : "Der Browser darf die Daten löschen, wenn das Gerät sehr voll ist.";
   try {
     const { usage } = await navigator.storage.estimate();
     if (usage) text += ` Belegt: etwa ${Math.max(1, Math.round(usage / 1e6))} MB.`;
