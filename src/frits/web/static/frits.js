@@ -89,6 +89,30 @@
     }
   });
 
+  // Kai (Runde 2): Im Browser kam die Fundkiste nicht an. Ein Download aus dem Rahmen über den
+  // Service Worker bricht manche Browser ab; als Blob klappt er überall.
+  document.addEventListener("click", function (e) {
+    var a = e.target.closest && e.target.closest("a[data-als-datei]");
+    if (!a || !window.fetch || !window.URL || !URL.createObjectURL) return;
+    e.preventDefault();
+    a.setAttribute("aria-busy", "true");
+    fetch(a.href, { credentials: "same-origin" }).then(function (r) {
+      if (!r.ok) throw new Error(String(r.status));
+      return r.blob();
+    }).then(function (blob) {
+      var url = URL.createObjectURL(blob);
+      var link = document.createElement("a");
+      link.href = url;
+      link.download = a.getAttribute("download") || "";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+    }).catch(function () { location.href = a.href; }).then(function () {
+      a.removeAttribute("aria-busy");
+    });
+  });
+
   // "Im Text: 120 € übernehmen" puts that price into the field next to it.
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-fill]");
@@ -363,13 +387,24 @@
   }
 
   // "Verspielt": sums count up from zero, e.g. "1.234,56 €" on the EÜR page.
-  function countUp(el) {
+  // Kai (Runde 2): Nach einem Kauf zählten die Salzkörner von 0 hoch statt zu sinken.
+  // Jede Zahl merkt sich, was zuletzt zu sehen war, und zählt von dort aus (auch rückwärts).
+  function countUp(el, key) {
     var text = el.textContent;
     var match = text.match(/-?[\d.]+(,\d+)?/);
     if (!match) return;
     var decimals = match[1] ? match[1].length - 1 : 0;
     var target = parseFloat(match[0].replace(/\./g, "").replace(",", "."));
-    if (!isFinite(target) || target === 0) return;
+    if (!isFinite(target)) return;
+    var from = 0;
+    if (key) {
+      try {
+        var seen = sessionStorage.getItem("frits-zahl-" + key);
+        sessionStorage.setItem("frits-zahl-" + key, String(target));
+        if (seen !== null && isFinite(parseFloat(seen))) from = parseFloat(seen);
+      } catch (e) { /* privater Modus: dann von 0 */ }
+    }
+    if (from === target) return;
     var format = function (v) {
       return v.toLocaleString("de-DE", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
     };
@@ -379,14 +414,16 @@
       started = started || now;
       var t = Math.min(1, (now - started) / ms);
       var eased = 1 - Math.pow(1 - t, 3);
-      el.textContent = before + format(target * eased) + after;
+      el.textContent = before + format(from + (target - from) * eased) + after;
       if (t < 1) requestAnimationFrame(step); else el.textContent = text;
     }
     requestAnimationFrame(step);
   }
   function start() {
     zeigeTasten();
-    if (playful() && !calmMotion()) document.querySelectorAll("[data-zaehlen]").forEach(countUp);
+    if (playful() && !calmMotion()) document.querySelectorAll("[data-zaehlen]").forEach(function (el, i) {
+      countUp(el, el.getAttribute("data-zaehlen") || location.pathname + "#" + i);
+    });
   }
   // Settings: try "Ruhig" and "Verspielt" before saving. The preview card plays the chosen kind.
   function preview() {
@@ -398,7 +435,7 @@
     box.parentNode.replaceChild(fresh, box);
     if (document.body.getAttribute("data-frits-sound") === "on") setTimeout(stampSound, 150);
     if (fresh.getAttribute("data-effekte") === "verspielt" && !calmMotion()) {
-      fresh.querySelectorAll("[data-vorschau-zahl]").forEach(countUp);
+      fresh.querySelectorAll("[data-vorschau-zahl]").forEach(function (el) { countUp(el); });
     }
   }
   document.addEventListener("click", function (event) {

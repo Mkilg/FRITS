@@ -25,6 +25,7 @@ from markupsafe import Markup, escape
 from starlette.concurrency import run_in_threadpool
 
 from frits import store, system
+from frits.redact import _steuer_id_valid as steuer_id_gueltig
 from frits.settings import Workspace
 from frits.steuer import beraterin, ernte, pruefung, quest, spiel, truhe
 from frits.steuer.katalog import (
@@ -279,6 +280,27 @@ def groesse_text(bytes_: int) -> str:
     if bytes_ < 1024 * 1024:
         return f"{max(1, round(bytes_ / 1024))} KB" if bytes_ else "0 KB"
     return f"{bytes_ / (1024 * 1024):.1f} MB".replace(".", ",")
+
+
+def steuer_id_fehler(text: str) -> str:
+    """Nora (Runde 2): "12345" ging als Steuer-ID durch und gab Gold. Eine Steuer-ID hat
+    11 Ziffern und eine Prüfziffer. Leer heißt: passt."""
+    gruppen = [
+        "".join(ch for ch in g if ch.isdigit()) for g in re.findall(r"\d[\d \t/.-]*\d|\d", text)
+    ]
+    elf = [g for g in gruppen if len(g) == 11]
+    if any(steuer_id_gueltig(g) for g in elf):
+        return ""
+    wo = " Sie steht oben auf deinem Steuerbescheid oder auf der Lohnsteuerbescheinigung."
+    if elf:
+        return (
+            "Diese Steuer-ID kann nicht stimmen, die letzte Ziffer passt nicht. Vielleicht ein Zahlendreher?"
+            + wo
+        )
+    if not gruppen:
+        return "Da fehlt noch die Nummer. Eine Steuer-ID hat 11 Ziffern." + wo
+    laengste = max(len(g) for g in gruppen)
+    return f"Eine Steuer-ID hat 11 Ziffern, hier sind es {laengste}." + wo
 
 
 def angabe_text(d: dict) -> str:
@@ -1798,6 +1820,9 @@ def register_steuer(
         if not text:
             flash("Tipp kurz ein, was du weißt. Ein Stichwort reicht.")
             return back(zurueck)
+        if s.get("key") == "steuer-id" and (fehler := steuer_id_fehler(text)):
+            flash(fehler)
+            return back(zurueck)
         vorher = lage(jahr)
         ablage = quest.lager(ws.root)
         ablage.mkdir(parents=True, exist_ok=True)
@@ -3140,6 +3165,19 @@ def register_steuer(
         flash(f"Abgehakt. Viel Erfolg mit deiner Erklärung {jahr}!", "beute", cue="done")
         tagwerk_zeigen(jahr)
         return back(f"/steuer/{jahr}/sieg#selbst")
+
+    @app.get("/steuer/{jahr}/truhe/laden")
+    def truhe_laden(jahr: int):
+        """Kai (Runde 2): Im Browser gibt es keinen Finder. Die Fundkiste kommt dort als Download."""
+        zip_pfad = truhe_pfad(jahr, profil_oder_404(jahr))
+        if not zip_pfad.exists():
+            raise HTTPException(404, "Pack zuerst die Fundkiste.")
+        return FileResponse(
+            zip_pfad,
+            media_type="application/zip",
+            filename=zip_pfad.name,
+            headers={"X-Content-Type-Options": "nosniff"},
+        )
 
     @app.post("/steuer/{jahr}/truhe/zeigen", dependencies=guarded)
     def truhe_zeigen(request: Request, jahr: int):

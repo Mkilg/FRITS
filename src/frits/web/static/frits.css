@@ -213,7 +213,7 @@ table { width: 100%; border-collapse: collapse; }
 .table small { display: block; }
 .table tr:target { background: var(--warn-bg); }
 .lines input, .lines select { width: 100%; font: inherit; font-size: var(--fs-klein); padding: 0.3rem 0.4rem;
-  border: 1px solid var(--line); border-radius: 6px; background: #fffdf6; }
+  border: 1px solid #8f7a5a; border-radius: 6px; background: #fffdf6; }
 .lines tr.needs input[name=price] { border-color: var(--ketchup); background: #fff8f7; }
 .lines tr.blank input { background: var(--bg); }
 .lines tfoot td { border-bottom: 0; }
@@ -386,7 +386,7 @@ body:has(.feierabend-page) { background-image: var(--schleier, none), var(--feie
 .mock-invoice td.num { text-align: right; white-space: nowrap; vertical-align: top; }
 .mock-invoice tfoot td { border-top: 1px solid var(--line); padding-top: 0.4rem; }
 tr.struck td { color: var(--muted); }
-.tag.bad { background: var(--terrakotta); color: #fff; border-radius: 999px; padding: 0 0.5rem; font-size: var(--fs-mini); }
+.tag.bad { background: var(--terrakotta-dunkel); color: #fff; border-radius: 999px; padding: 0 0.5rem; font-size: var(--fs-mini); }
 input.imported, textarea.imported, select.imported { background: #fff7dc; border-color: var(--fry); }
 details.lesson summary { cursor: pointer; }
 .checklist li { margin-bottom: 0.35rem; }
@@ -611,7 +611,7 @@ main:not(:has(.sq-tisch)) {
 }
 /* Text that lies directly on the board is light ... */
 main {
-  --ink: var(--creme); --muted: #e3d2ad; --link: var(--gold); --kopf: #fbf1d9; --line: rgba(246, 236, 210, .3);
+  --ink: var(--creme); --muted: #efe2c4; --link: var(--gold); --kopf: #fbf1d9; --line: rgba(246, 236, 210, .3);
   color: var(--ink);
 }
 /* ... and everything on paper keeps dark ink */

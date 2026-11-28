@@ -26,9 +26,11 @@
   {% if uebergeben %}
   <p class="sq-alles-klar" role="status">✓ Abgehakt: Du gibst {{ jahr }} selbst ab.</p>
   {% else %}
-  <form method="post" action="/steuer/{{ jahr }}/selbst/fertig">
+  {# Kai (Runde 2): Der Grund fürs Sperren stand nur im Tooltip, und Abhaken kam ohne Stempel #}
+  <form method="post" action="/steuer/{{ jahr }}/selbst/fertig" data-stempel="ERLEDIGT">
     <input type="hidden" name="token" value="{{ token }}">
-    <p><button class="sq-siegelknopf" {% if not zip_pfad %}disabled title="Erst die Fundkiste packen"{% elif kiste_aenderung %}disabled title="Erst die Fundkiste neu packen"{% endif %}>Abhaken: Ich gebe selbst ab</button></p>
+    <p><button class="sq-siegelknopf" {% if not zip_pfad or kiste_aenderung %}disabled aria-describedby="sq-selbst-warum"{% endif %}>Abhaken: Ich gebe selbst ab</button>
+    {% if not zip_pfad %} <span class="muted" id="sq-selbst-warum">Erst die Fundkiste packen, <a href="#kiste">oben bei 1.</a></span>{% elif kiste_aenderung %} <span class="muted" id="sq-selbst-warum">Erst die Fundkiste neu packen, <a href="#kiste">oben bei 1.</a></span>{% endif %}</p>
   </form>
   {% endif %}
   <form method="post" action="/steuer/{{ jahr }}/weg">
