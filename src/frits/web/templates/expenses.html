@@ -101,14 +101,15 @@
   <p class="muted">Noch keine Ausgaben in {{ year }}.</p>
   {% endif %}
   {% if struck %}
-  <details class="spaced">
+  {% set gesucht = request.query_params.get("gestrichen", "") %}
+  <details class="spaced" id="geloescht"{% if gesucht %} open{% endif %}>
     <summary>Gelöscht ({{ struck | length }})</summary>
     <p class="hint">Zählen nicht, bleiben fürs Finanzamt im Archiv.</p>
     <div class="table-wrap"><table class="table struck ausgaben">
       <thead><tr><th>Datum</th><th>Bei</th><th>Wofür</th><th>Kategorie</th><th class="amount">Betrag</th><th></th></tr></thead>
       <tbody>
       {% for e in struck %}
-      <tr>
+      <tr id="gestrichen-{{ e.id }}"{% if gesucht == e.id | string %} class="gesucht"{% endif %}>
         <td class="a-datum"><s>{{ e.date | de_date }}</s></td><td class="a-bei"><s>{{ e.vendor }}</s></td><td class="a-wofuer"><s>{{ e.description }}</s></td>
         <td class="a-kat"><s>{{ categories[e.category].label }}</s></td><td class="amount"><s>{{ e.gross | eur }}</s></td>
         <td class="actions"><form method="post" action="/expenses/{{ e.id }}/restore"><input type="hidden" name="token" value="{{ token }}"><button class="tiny quiet">Zurückholen</button></form></td>

@@ -43,6 +43,7 @@ from frits import (
     __version__,
     about,
     aufgaben,
+    beispiel,
     emails,
     euer,
     expenses,
@@ -352,6 +353,7 @@ def _templates() -> Jinja2Templates:
         providers=PROVIDERS,
         supported=",".join(sorted(SUPPORTED)),
         im_browser=lambda: umgebung.IM_BROWSER,
+        geraet=umgebung.geraet,
         info_i=info_i,
     )
     return Jinja2Templates(env=env)
@@ -509,6 +511,7 @@ def create_app(
             moods=_music_moods(),
             nav=nav,
             ai_on=ai_ready(current),
+            beispiel_aktiv=beispiel.aktiv(ws),
         )
         return templates.TemplateResponse(request, name, context)
 
@@ -611,11 +614,21 @@ def create_app(
     def home(request: Request):
         conn = db()
         current = settings()
-        if not current.setup_done and not current.is_complete:
-            return back("/setup/welcome")
+        if not current.setup_done and (not current.is_complete or current.setup_schritt):
+            # Mid-setup (Tester 28.11.: a reload in step 5 skipped steps 5 to 10, so a
+            # tradesman with 19 % VAT stayed a Kleinunternehmer): back to the step he was on.
+            schritt = current.setup_schritt if current.setup_schritt in setup.STEPS else "welcome"
+            return back(f"/setup/{schritt}")
         drafts = _open_drafts(conn, current, today().year)
         invoices = list_invoices(conn, today())
-        overdue = [i for i in invoices if i["status"] == "überfällig"]
+        # A reminder with a new due date that hasn't passed yet: nothing to do until then,
+        # so Heute doesn't ask for the same reminder again (seen in the Beispiel-Werkstatt).
+        overdue = [
+            i
+            for i in invoices
+            if i["status"] == "überfällig"
+            and not (i["reminded_until"] and i["reminded_until"] >= today().isoformat())
+        ]
         waiting = _inbox_files(ws)
         check_me = _check_me_files(ws)
         receipts = open_receipts(conn)
@@ -657,10 +670,33 @@ def create_app(
                 quest_auftrag = None
             if quest_auftrag:
                 naechstes = "quest"
+            nie_gespielt = frage is None or (quest_auftrag or {}).get("art") == "start"
+            if not invoices and not waiting and nie_gespielt:
+                # Brand new (Tester 28.11.: Heute showed "Steuer 2025: Leg los" first): the
+                # first invoice is what FRITS is for. Someone already playing the quest keeps it.
+                naechstes = "erste"
+        probier = beispiel.rundgang(ws, conn)
+        if probier:
+            # Kim's example workshop: Fritte is the guide, the list below says what to try
+            offen = sum(1 for p in probier if not p["fertig"])
+            if offen == len(probier):
+                moment = (
+                    "welcome",
+                    (
+                        "Das ist Kims Werkstatt, alles ausgedacht. Unten steht, was du "
+                        "ausprobieren kannst. Kaputt machen kannst du nichts."
+                    ),
+                )
+            elif offen:
+                moment = ("welcome", f"Gut gemacht! Noch {offen} Sachen zum Ausprobieren.")
+            else:
+                moment = ("done", "Du hast alles ausprobiert! Bereit für deine eigene Werkstatt?")
         return page(
             request,
             "home.html",
             naechstes=naechstes,
+            probier=probier,
+            beispiel_moeglich=naechstes in ("angaben", "erste") and beispiel.ist_leer(ws, conn),
             quest_auftrag=quest_auftrag,
             drafts=drafts,
             overdue=overdue,
@@ -926,9 +962,13 @@ def create_app(
             if ai_ready(settings()):
                 flash(f"Im Eingang: {names}. Drück „Jetzt lesen lassen“, wenn du so weit bist.")
             else:
+                # Not green and not a dead end (tester Leonie, 28.11.): without an AI nothing
+                # will read it, so offer to look at it and write the invoice by hand.
                 flash(
-                    f"Im Eingang: {names}. Ich lese es, sobald die KI verbunden ist. "
-                    "Belege gehen auch ohne KI, unter Ausgaben."
+                    f"Im Eingang: {names}. Ohne KI lese ich es nicht von selbst. "
+                    "Schau es dir an und trag es selbst ein, das geht auch ohne KI.",
+                    "warn",
+                    knopf=("inbox-selbst", "action", "selbst", "Ansehen und selbst eintragen"),
                 )
         for problem in problems:
             flash(problem, "error")
@@ -1006,6 +1046,28 @@ def create_app(
         if key is None:
             return back("/check-me")
         return back(f"/chat/{key}#unterlagen")
+
+    @app.post("/inbox/selbst", dependencies=guarded)
+    def inbox_by_hand():
+        """Without an AI the inbox would wait forever (testers Ahmet and Jule, 2026-11-28): the
+        files go to "Bitte einmal ansehen", where Fritz can look at each one and write the
+        invoice or the receipt himself, or put it away. "Nochmal versuchen" brings it back later."""
+        from frits.pipeline import _move
+
+        moved = 0
+        for path in _inbox_files(ws):
+            target = _move(path, ws.check_me)
+            target.with_name(target.name + ".grund.txt").write_text(
+                "Noch keine KI verbunden. Schau sie dir an und mach selbst eine Rechnung oder "
+                "einen Beleg daraus, oder leg sie weg.",
+                encoding="utf-8",
+            )
+            moved += 1
+        if moved:
+            flash(
+                f"{moved} {'Datei liegt' if moved == 1 else 'Dateien liegen'} jetzt hier zum Ansehen."
+            )
+        return back("/check-me" if moved else "/")
 
     @app.post("/check-me/weglegen", dependencies=guarded)
     async def check_me_away(request: Request):
@@ -1176,10 +1238,16 @@ def create_app(
         staged = staged_review(frueher) if frueher else None
         if frueher and staged is None:
             flash("Das Dokument ist nicht mehr da. Zieh es bitte noch einmal auf das Feld.")
+        alle = list_invoices(db(), today())
+        offen = [i for i in alle if i["status"] in ("offen", "überfällig")]
         return page(
             request,
             "invoices.html",
-            invoices=list_invoices(db(), today()),
+            invoices=alle,
+            # Tester Paul (2026-11-28): „Wie viel ist noch offen?“ stand nirgends
+            offen_anzahl=len(offen),
+            offen_summe=sum((Decimal(str(i["gross"])) for i in offen), Decimal(0)),
+            ueberfaellig=sum(1 for i in offen if i["status"] == "überfällig"),
             credits=gutschriften.listing(db()),
             today_iso=today().isoformat(),
             earlier_tax=EARLIER_TAX,
@@ -1974,6 +2042,9 @@ def create_app(
                 or ("number_pattern" if "pattern" in str(exc) else None),
             )
             return back("/settings")
+        if beispiel.angaben_gesperrt(ws, settings(), updated):
+            beispiel_gesperrt()
+            return back("/settings")
         updated.save(ws.settings_file)
         stil_gewaehlt(form)
         key = str(form.get("api_key", ""))
@@ -2024,10 +2095,22 @@ def create_app(
             return "Diese Datei kenne ich schon.", None
         if job["status"] == "receipt":
             expenses.init_db(ws.db)
+            # A struck (deleted) expense doesn't count: say so and offer it back instead of
+            # "nothing to do" (tester Ahmet 2026-11-28: the link led to an entry that wasn't there).
             booked = conn.execute(
-                "SELECT id, date FROM expenses WHERE source_file = ? ORDER BY id LIMIT 1",
+                "SELECT id, date, struck FROM expenses WHERE source_file = ?"
+                " ORDER BY struck IS NOT NULL, id LIMIT 1",
                 (job["filename"],),
             ).fetchone()
+            if booked and booked["struck"]:
+                year = booked["date"][:4]
+                return (
+                    "Diesen Beleg hattest du gelöscht. Unter „Gelöscht“ holst du ihn zurück.",
+                    (
+                        f"/expenses?year={year}&gestrichen={booked['id']}#gestrichen-{booked['id']}",
+                        "Zum gelöschten Beleg",
+                    ),
+                )
             if booked:
                 year = booked["date"][:4]
                 return (
@@ -2367,6 +2450,7 @@ def create_app(
         expenses.init_db(ws.db)
         db()  # make sure the invoices table exists
         summary = euer.summarize(ws.db, year, settings().tax_mode)
+        beispiel.gesehen(ws, "euer")
         return page(request, "euer.html", year=year, summary=summary, this_year=today().year)
 
     @app.get("/euer/{year}.{kind}")
@@ -2494,19 +2578,32 @@ def create_app(
         return back("/setup/welcome")
 
     @app.get("/setup/{step}", response_class=HTMLResponse)
-    def setup_route(request: Request, step: str):
-        return setup_page(request, step)
+    def setup_route(request: Request, step: str, fehlt: str = ""):
+        current = settings()
+        if step in setup.STEPS and not current.setup_done and current.setup_schritt != step:
+            replace(current, setup_schritt=step).save(ws.settings_file)
+        # Coming from "Es fehlt noch …": mark the empty fields that a finished invoice needs
+        markieren = (
+            {f for _, s, f in setup.fehlende_angaben(current) if s == step} if fehlt else set()
+        )
+        return setup_page(request, step, fehlt=markieren)
 
     def setup_page(request: Request, step: str, **extra):
         if step not in setup.STEPS:
             raise HTTPException(404)
         current = settings()
         previous, following = setup.neighbours(step)
+        number, total = setup.zaehler(step)
+        info = setup.step_info(step)
+        if umgebung.IM_BROWSER:  # on a phone there is no "Computer" (tester Leonie, 28.11.)
+            info = {**info, "text": umgebung.geraet(info["text"])}
         context = {
             "step": step,
-            "info": setup.step_info(step),
-            "number": setup.STEPS.index(step) + 1,
-            "total": len(setup.STEPS),
+            "info": info,
+            "number": number,
+            "total": total,
+            "fehlende": setup.fehlende_angaben(current) if step == "done" else [],
+            "fehlt": set(),
             "previous": previous,
             "following": following,
             "ai_choices": setup.AI_CHOICES,
@@ -2522,6 +2619,7 @@ def create_app(
             "lern_nr": setup.LEARNING_STEPS.index(step) + 1 if step in setup.LEARNING_STEPS else 0,
             "bibliotheken": setup.bibliotheken() if step == "redaction_test" else [],
             "vorsaetze": haustier.VORSATZ,
+            "beispiel_moeglich": step == "welcome" and beispiel.ist_leer(ws, db()),
         }
         if step == "trick_document" and "demo" not in extra:
             try:  # no AI involved: show the result right away
@@ -2581,8 +2679,11 @@ def create_app(
                 or ("number_pattern" if "pattern" in str(exc) else None),
             )
             return back(f"/setup/{step}")
+        if beispiel.angaben_gesperrt(ws, current, updated):
+            beispiel_gesperrt()
+            return back(f"/setup/{step}")
         if step == "done":
-            updated = replace(updated, setup_done=True)
+            updated = replace(updated, setup_done=True, setup_schritt="")
         updated.save(ws.settings_file)
         stil_gewaehlt(form)
 
@@ -2628,6 +2729,13 @@ def create_app(
                 flash(str(exc), "error")
                 return back(f"/setup/{step}")
             return setup_page(request, step, demo=demo)
+        if action == "ohne_ki":
+            flash(
+                "Alles klar, erst mal ohne KI. Rechnungen von Hand, Ausgaben, Steuer-Quest und "
+                "Fritte gehen trotzdem. Die KI kannst du jederzeit nachtragen:",
+                link=("/settings#ki", "Einstellungen › KI"),
+            )
+            return back(f"/setup/{setup.neighbours('store_key')[1]}")
         if action == "skip_learning":
             return back("/setup/first_invoice")
         if action == "sample":
@@ -2635,14 +2743,70 @@ def create_app(
             flash("Die Beispielnotiz liegt im Eingang. Auf „Heute“ kannst du sie lesen lassen.")
             return back(f"/setup/{following}")
         if step == "done":
-            flash("Alles eingerichtet.", cue="done")
+            fehlt = setup.fehlende_angaben(updated)
+            if fehlt:  # not "Alles eingerichtet" when the done step just said something is missing
+                flash(
+                    "Eingerichtet. Für die erste fertige Rechnung fehlt noch: "
+                    + ", ".join(label for label, _, _ in fehlt)
+                    + ". Entwürfe gehen schon.",
+                    "warn",
+                    cue="done",
+                    link=("/settings", "Jetzt ergänzen"),
+                )
+            else:
+                flash("Alles eingerichtet.", cue="done")
             return back("/")
         return back(f"/setup/{following}")
+
+    # ----- Beispiel-Werkstatt: erst ausprobieren, dann eigene Daten -----
+
+    def beispiel_gesperrt() -> None:
+        flash(
+            "Das ist noch Kims Beispiel-Werkstatt: Name, Adresse und IBAN bleiben Kims. "
+            "Für deine eigenen Angaben räum zuerst das Beispiel weg.",
+            "error",
+            link=("/beispiel/ende", "Selbst loslegen"),
+        )
+
+    @app.post("/beispiel", dependencies=guarded)
+    def beispiel_anlegen():
+        conn = db()
+        if beispiel.aktiv(ws):
+            return back("/")
+        try:
+            beispiel.anlegen(ws, conn, settings(), today())
+        except (ValueError, BillingError):
+            flash(
+                "In deinem FRITS liegen schon eigene Sachen. Damit sich nichts vermischt, "
+                "gibt es die Beispiel-Werkstatt nur in einem leeren FRITS.",
+                "error",
+            )
+            return back("/")
+        # No flash: the strip on top and Fritte on Heute already say it (one message, once)
+        return back("/")
+
+    @app.get("/beispiel/ende", response_class=HTMLResponse)
+    def beispiel_ende_seite(request: Request):
+        if not beispiel.aktiv(ws):
+            return back("/")
+        return page(
+            request,
+            "beispiel_ende.html",
+            weg=beispiel.zusammenfassung(ws, db()),
+            beiseite=beispiel.STEUER_BEISEITE,
+        )
+
+    @app.post("/beispiel/ende", dependencies=guarded)
+    def beispiel_ende():
+        if beispiel.aktiv(ws):
+            beispiel.aufraeumen(ws, settings())
+            flash("Das Beispiel ist weggeräumt. Jetzt richten wir dein eigenes FRITS ein.")
+        return back(f"/setup/{setup.STEPS[1]}")
 
     @app.post("/setup-spaeter", dependencies=guarded)
     def setup_later():
         """Leave the setup for now. Heute then shows what's still missing."""
-        replace(settings(), setup_done=True).save(ws.settings_file)
+        replace(settings(), setup_done=True, setup_schritt="").save(ws.settings_file)
         flash("Du kannst die Einrichtung jederzeit in den Einstellungen fortsetzen.")
         return back("/")
 
@@ -3256,6 +3420,13 @@ def _apply_form(draft: Draft, form, customer_by, current: Settings) -> None:
         if not str(description).strip() and not str(quantity).strip():
             continue  # the empty row at the bottom
         what = str(description).strip() or "der neuen Position"
+        if not str(description).strip():
+            # Tester Leonie (2026-11-28): „Jede Position braucht eine Beschreibung“ sagte nicht,
+            # welche. Jetzt zeigt die Meldung auf das leere Feld.
+            raise FeldFehler(
+                f"Position {index + 1} hat noch keine Beschreibung. Was hast du da gemacht?",
+                f"description:{index}",
+            )
         try:
             amount = parse_amount(str(quantity))
         except BillingError:

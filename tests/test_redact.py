@@ -139,3 +139,12 @@ def test_house_number_range_is_redacted_whole(nlp):
     for street in ("Masurenallee 8-14", "Hauptstraße 12a-c", "Am Markt 3/5"):
         result = redact(f"Bitte an {street}, 14057 Berlin liefern.", [], nlp)
         assert street not in result.text and "-14" not in result.text and "/5" not in result.text
+
+
+def test_names_with_letters_beyond_german_and_market_addresses(nlp):
+    # Tester round 2026-11-28: "Frau Yıldız" and "Lindenauer Markt 3" went through.
+    red = redact(
+        "Liebe Frau Yıldız, die Fotos gehen an Lindenauer Markt 3, 04177 Leipzig.", [], nlp
+    )
+    assert "Yıldız" not in red.text
+    assert "Markt 3" not in red.text

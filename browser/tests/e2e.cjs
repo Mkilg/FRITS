@@ -144,21 +144,7 @@ async function step(name, fn) {
       if (fragt) await f().click("dialog.rueckfrage-karte[open] .row button:first-child");
     });
 
-    await step("Einrichtung: KI wählen, Schlüssel testen", async () => {
-      await click("button[value=next]");
-      await f().check("input[value=claude]");
-      await click("button[value=next]");
-      await f().fill("input[name=api_key]", "sk-ant-api03-absichtlich-falsch");
-      await click("button[value=test]");
-      const text = await f().locator("main").innerText();
-      assert.match(text, /nur in diesem Browser auf diesem Gerät/);
-      assert.doesNotMatch(text, /Schlüsselbund/);
-      // Either Claude answered "unknown key" (internet) or there was no connection (offline CI).
-      assert.match(text, /Claude kennt diesen Schlüssel nicht|Keine Verbindung zu Claude/);
-      console.log("    Claude:", /kennt diesen Schlüssel nicht/.test(text) ? "hat geantwortet (401)" : "nicht erreichbar");
-      await shot(page, "01-schluessel");
-    });
-
+    // Own details first, the AI after (tester Leonie, 28.11.): welcome, details, tax, AI, key.
     await step("Foto einer alten Rechnung lesen (Tesseract im Browser)", async () => {
       await click("button[value=next]");
       // On the Mac runner the same invoice also comes as an iPhone photo (HEIC, made with sips):
@@ -179,12 +165,27 @@ async function step(name, fn) {
       await shot(page, "02-foto-gelesen");
     });
 
-    await step("Einrichtung abschließen, Schwärzen-Test", async () => {
+    await step("Einrichtung: Angaben, Steuer, KI wählen, Schlüssel testen", async () => {
       await f().fill("input[name=name]", "Fritz Beispiel");
       await f().fill("textarea[name=address]", "Musterweg 1\n20095 Hamburg");
       await f().fill("input[name=hourly_rate]", "60");
       await click("button[value=next]");
       await f().check("input[value=kleinunternehmer]");
+      await click("button[value=next]");
+      await f().check("input[value=claude]");
+      await click("button[value=next]");
+      await f().fill("input[name=api_key]", "sk-ant-api03-absichtlich-falsch");
+      await click("button[value=test]");
+      const text = await f().locator("main").innerText();
+      assert.match(text, /nur in diesem Browser auf diesem Gerät/);
+      assert.doesNotMatch(text, /Schlüsselbund/);
+      // Either Claude answered "unknown key" (internet) or there was no connection (offline CI).
+      assert.match(text, /Claude kennt diesen Schlüssel nicht|Keine Verbindung zu Claude/);
+      console.log("    Claude:", /kennt diesen Schlüssel nicht/.test(text) ? "hat geantwortet (401)" : "nicht erreichbar");
+      await shot(page, "01-schluessel");
+    });
+
+    await step("Einrichtung abschließen, Schwärzen-Test", async () => {
       await click("button[value=next]");
       if (ECHT) {
         // Names the word list doesn't know: only the real model finds them.

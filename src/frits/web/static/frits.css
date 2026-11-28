@@ -161,6 +161,8 @@ form { margin: 0; }
 .flash { background: var(--papierkarte); border: 1px solid var(--papier-schatten);
   box-shadow: inset 4px 0 0 var(--moos), var(--karten-schatten);
   color: #2d4419; padding: 0.7rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; }
+.flash.warn { background: var(--warn-bg); border-color: #ecd08a; color: var(--ink);
+  box-shadow: inset 4px 0 0 var(--ocker), var(--karten-schatten); }
 .flash.error, .flash.warnung { background: #fbeee6; border-color: #eac3b0; color: var(--terrakotta-dunkel);
   box-shadow: inset 4px 0 0 var(--terrakotta), var(--karten-schatten); }
 .busy { color: var(--muted); font-style: italic; margin: 0.4rem 0 0; }
@@ -301,7 +303,17 @@ label.field { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom:
 .steps .dot.done { background: var(--fry-dark); }
 .steps .dot.now { background: var(--fry); outline: 2px solid var(--fry-dark); }
 .steps .muted { margin-left: 0.5rem; font-size: var(--fs-klein); }
-.hello h1 { margin-bottom: 0.5rem; }
+.hello h1 { margin-bottom: 0.5rem; text-wrap: balance; }
+/* Second way in on the welcome page: clearly a button, not the quiet "Später einrichten" */
+button.zweit, .button.zweit { background: transparent; color: var(--eiche-dunkel); border: 1.5px solid var(--eiche-dunkel); font-weight: 600; }
+button.zweit:hover, .button.zweit:hover { background: var(--eiche-dunkel); color: var(--papier); }
+.zwei-wege .weg button { min-width: 12rem; }
+/* Fields a finished invoice still needs, when coming from the done step */
+.field.fehlt input, .field.fehlt textarea { border-color: var(--ocker); box-shadow: 0 0 0 2px var(--warn-bg); }
+.tag.fehlt { background: var(--warn-bg); color: var(--terrakotta-dunkel); border: 1px solid var(--ocker);
+  border-radius: 999px; padding: 0 0.5rem; font-size: var(--fs-mini); font-weight: 600;
+  display: inline-block; width: fit-content; align-self: flex-start; }
+.flash.fehlende ul { margin: 0.4rem 0; }
 .choice.big { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 0.5rem; }
 .choice.big:has(input:checked) { border-color: var(--fry-dark); background: var(--warn-bg); }
 .stimmung { flex-wrap: nowrap; align-items: flex-start; }
@@ -449,6 +461,9 @@ body[data-effekte="verspielt"] .flash.karte::before { display: inline-block; ani
 /* Keyboard focus: a gold ring around a thin ink line, visible on paper and on the dark quest table */
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; box-shadow: 0 0 0 2px var(--tinte); }
 input:focus-visible, select:focus-visible, textarea:focus-visible { outline-offset: 0; }
+/* Nora (2026-11-28): Auf dem goldenen Hauptknopf war der goldene Ring fast unsichtbar (1,6:1),
+   und der Schatten des Knopfs überschrieb die Tinten-Linie. Hier ist der Ring Tinte. */
+button.primary:focus-visible, .button.primary:focus-visible { outline-color: var(--tinte); box-shadow: 0 2px 0 var(--ocker-dunkel), 0 0 0 5px var(--gold); }
 input.falsch:focus-visible, select.falsch:focus-visible, textarea.falsch:focus-visible { outline-color: var(--ketchup); box-shadow: 0 0 0 3px rgba(178, 70, 40, 0.18); }
 input[type=checkbox], input[type=radio] { width: 1.15rem; height: 1.15rem; vertical-align: -0.2rem; margin: 0 0.3rem 0 0;
   accent-color: var(--moos-dunkel); }
@@ -804,6 +819,41 @@ ul.wartet-frueher li { display: flex; flex-wrap: wrap; align-items: center; gap:
   .table.rechnungen td.actions .annehmen { order: -1; flex-basis: 100%; }
 }
 
+/* Rechnungen am iPad (Tester Paul 2026-11-28): Bei 820 px war die Tabelle 944 px breit und
+   „Bezahlt am“, „Kopieren“, „Stornieren“ lagen halb neben dem Bildschirm. Zwischen Handy und
+   großem Bildschirm steht jede Rechnung in einer Zeile, die Knöpfe darunter. */
+@media (min-width: 601px) {
+  .table.rechnungen, .table.rechnungen tbody { display: block; width: 100%; }
+  .table.rechnungen thead { display: none; }
+  .table.rechnungen tr { display: grid; grid-template-columns: 10.5rem minmax(0, 1fr) auto minmax(7rem, auto);
+    grid-template-areas: "nr kunde datum betrag" "status aktion aktion aktion";
+    column-gap: 1rem; row-gap: 0.3rem; align-items: baseline; padding: 0.6rem 0.2rem; border-bottom: 1px solid var(--line); }
+  .table.rechnungen td { border: 0; padding: 0; text-align: left; min-width: 0; }
+  .table.rechnungen .r-nr { grid-area: nr; font-weight: 600; }
+  .table.rechnungen td.amount { grid-area: betrag; text-align: right; white-space: nowrap; font-weight: 600; }
+  .table.rechnungen .r-kunde { grid-area: kunde; overflow-wrap: anywhere; }
+  .table.rechnungen .r-datum { grid-area: datum; color: var(--muted); white-space: nowrap; }
+  .table.rechnungen .r-status { grid-area: status; display: flex; flex-wrap: wrap; gap: 0.2rem 0.5rem; align-items: center; }
+  .table.rechnungen td.actions { grid-area: aktion; display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; justify-content: flex-end; white-space: normal; }
+  .table.rechnungen td.actions form { margin: 0; }
+  .table.rechnungen td.actions details { flex-basis: 100%; }
+}
+@media (min-width: 601px) and (max-width: 1100px) {
+  .table.rechnungen tr { grid-template-areas: "nr kunde datum betrag" "status status status status" "aktion aktion aktion aktion"; }
+  .table.rechnungen td.actions { justify-content: flex-start; }
+  .table.rechnungen td.actions button.tiny { min-height: 40px; }
+}
+.rechnungs-filter { margin: 0 0 0.6rem; }
+.rechnungs-filter .offen-summe { margin: 0 0 0.5rem; }
+.filter-reihe { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; }
+.pillen { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+/* Wie ein Umschalter: die gewählte Pille ist Papier, die anderen nur umrandet auf dem Brett */
+.pillen .pille { min-height: 36px; padding: 0.2rem 0.9rem; border-radius: 999px; font-size: var(--fs-klein);
+  background: transparent; color: #fcf6e6; border: 1px solid rgba(252, 246, 230, 0.55); box-shadow: none; }
+.pillen .pille[aria-pressed="true"] { background: var(--papier, #fcf6e6); color: var(--eiche-tief, #3a2412); border-color: var(--papier, #fcf6e6); font-weight: 600; }
+.filter-reihe .suche input { min-width: min(18rem, 100%); padding: 0.45rem 0.7rem; border-radius: 999px; border: 1px solid var(--line); background: #fffdf6; color: var(--ink-papier, #24395c); font: inherit; font-size: var(--fs-klein); }
+.table.rechnungen tr[hidden] { display: none !important; }
+
 /* Ausgaben am Handy: jede Ausgabe eine Zeile wie ein Kassenzettel (Bei + Betrag oben,
    Wofür darunter, Datum und Kategorie klein), die Summe als eigene Zeile. Keine Tabelle
    zum seitlich Wischen, Betrag und Summe sind immer zu sehen. */
@@ -870,3 +920,53 @@ button.info-i-knopf::after { content: ""; position: absolute; left: 50%; top: 50
 .bibliotheken li { margin: 0.3rem 0; }
 fieldset.vorsatz { border: 0; padding: 0; margin: 0 0 1rem; }
 fieldset.vorsatz legend { margin-bottom: 0.4rem; }
+/* Beispiel-Werkstatt: try FRITS with Kim's made-up workshop before typing anything of your own */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.beispiel-leiste { display: flex; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; flex-wrap: wrap;
+  margin: 0 0 1rem; padding: 0.45rem 0.6rem 0.45rem 0.9rem; border: 1.5px dashed var(--ocker-dunkel); border-radius: var(--radius);
+  background: #fbefc4; --ink: var(--ink-papier); color: var(--ink); font-size: var(--fs-klein); }
+.beispiel-leiste .button { white-space: nowrap; }
+@media (max-width: 600px) { .beispiel-leiste { flex-wrap: nowrap; } .beispiel-leiste .breit-nur { display: none; } }
+.zwei-wege { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin: 0 0 1.2rem; }
+.zwei-wege .weg { display: flex; flex-direction: column; align-items: flex-start; padding: 0.9rem 1rem;
+  border: 1px solid var(--line); border-radius: 10px; background: #fffdf6; }
+.zwei-wege .weg:first-child { border: 1.5px solid var(--ocker); background: var(--warn-bg); }
+.zwei-wege h2 { font-size: var(--fs-gross); margin: 0 0 0.3rem; }
+.zwei-wege p { margin: 0 0 0.8rem; flex: 1; }
+@media (max-width: 600px) {
+  .zwei-wege { grid-template-columns: 1fr; gap: 0.6rem; }
+  /* Both ways in above the fold on a phone (tester Leonie): shorter tiles */
+  .zwei-wege .weg { padding: 0.7rem 0.9rem; }
+  .zwei-wege .weg p { font-size: var(--fs-klein); margin-bottom: 0.6rem; }
+  .zwei-wege .weg button { width: 100%; }
+}
+.beispiel-oder { margin: 0.7rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; font-size: var(--fs-klein); }
+.beispiel-oder button.quiet { text-decoration: underline; padding-left: 0; padding-right: 0; }
+.card.probier { border-left: 6px solid var(--moos); padding-top: 0.9rem; }
+.card.probier .kicker { margin: 0 0 0.5rem; font: 700 var(--fs-mini)/1 var(--schrift); letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--moos-dunkel); }
+.probier-liste { list-style: none; margin: 0; padding: 0; }
+.probier-liste li { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.45rem 0; }
+.probier-liste li + li { border-top: 1px solid var(--line); }
+.probier-liste .haken { flex: 0 0 auto; display: inline-grid; place-items: center; width: 1.8rem; height: 1.8rem; border-radius: 50%;
+  border: 1.5px solid var(--moos); color: var(--moos-dunkel); font-weight: 700; font-size: var(--fs-klein); }
+.probier-liste li.fertig .haken { background: var(--moos); color: #fff; }
+.probier-liste li.fertig a { color: var(--muted); }
+.probier-liste a { font-weight: 600; }
+.probier-liste .muted { font-size: var(--fs-klein); }
+.probier-ende { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem;
+  margin-top: 0.7rem; padding-top: 0.8rem; border-top: 1.5px dashed var(--line); }
+.probier-ende p { margin: 0; flex: 1 1 16rem; }
+@media (pointer: coarse) { .probier-liste a { display: inline-block; padding-block: 0.6rem; margin-block: -0.6rem 0; } }
+
+/* Leonie (Tester-Runde 2026-11-28): Unter 16 px zoomt iOS beim Antippen in jedes Feld hinein
+   und bleibt dann gezoomt. Auf Touch-Geräten haben Felder darum mindestens 16 px. */
+@media (pointer: coarse) {
+  input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size: max(16px, 1em) !important; }
+}
+
+/* Nora (2026-11-28): Mit der Tastatur waren es 10 bis 24 Tabs bis zum Inhalt */
+.zum-inhalt { position: absolute; left: 0.5rem; top: -4rem; z-index: 1000; padding: 0.5rem 1rem; border-radius: 999px;
+  background: var(--papier); color: var(--tinte); font-weight: 600; text-decoration: none; }
+.zum-inhalt:focus { top: 0.5rem; }
+main:focus { outline: none; }

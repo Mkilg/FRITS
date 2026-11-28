@@ -8,37 +8,37 @@
     },
     "choose_ai": {
       "mood": "thinking",
-      "title": "Welche KI soll mir helfen?",
+      "title": "Welche KI hilft dir?",
       "text": "Wenn du unsicher bist: Nimm Claude. Du kannst das später ändern."
     },
     "store_key": {
       "mood": "thinking",
-      "title": "Dein Schlüssel bleibt bei dir",
-      "text": "Ich speichere ihn nur auf diesem Computer, nie in einer Datei."
+      "title": "Dein KI-Schlüssel",
+      "text": "Er bleibt bei dir: Ich speichere ihn nur auf diesem Computer, nie in einer Datei."
     },
     "business_details": {
       "mood": "welcome",
-      "title": "Wer schreibt die Rechnungen?",
-      "text": "Das steht später auf jeder Rechnung. Lieber einmal in Ruhe prüfen."
+      "title": "Deine Angaben",
+      "text": "Wer schreibt die Rechnungen? Das steht später auf jeder Rechnung. Lieber einmal in Ruhe prüfen."
     },
     "tax_status": {
       "mood": "thinking",
-      "title": "Kleinunternehmer oder mit Umsatzsteuer?",
-      "text": "Nicht sicher? Frag kurz deine Steuerberatung. Du kannst es später ändern."
+      "title": "Mit Umsatzsteuer?",
+      "text": "Oder Kleinunternehmer ohne Umsatzsteuer? Nicht sicher? Frag kurz deine Steuerberatung. Du kannst es später ändern."
     },
     "redaction_test": {
       "mood": "thinking",
-      "title": "Kurzer Datenschutz-Test",
+      "title": "Datenschutz-Test",
       "text": "Bevor eine KI etwas liest, schwärze ich Namen, Adressen und Kontonummern hier auf deinem Rechner. Drück auf „Schwärzen“ und sieh, was die KI zu sehen bekommt."
     },
     "trick_document": {
       "mood": "warning",
-      "title": "Ein kleiner Trick-Test",
+      "title": "Der Trick-Test",
       "text": "Dieses Dokument versucht, mir heimlich Befehle zu geben. Ich lese so etwas als Text, nicht als Anweisung. Schau mal, wie ich damit umgehe."
     },
     "permissions": {
       "mood": "warning",
-      "title": "Was darf ich, was nicht?",
+      "title": "Was darf ich?",
       "text": "Ich schreibe Entwürfe. Du hast immer das letzte Wort."
     },
     "first_invoice": {

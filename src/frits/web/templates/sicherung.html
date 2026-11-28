@@ -2,6 +2,21 @@
 {% block title %}Datensicherung · FRITS{% endblock %}
 {% block content %}
 <h1>Datensicherung</h1>
+{% if im_browser() %}
+{# Im Browser gibt es keinen Ordner und keinen USB-Stick: gesichert wird mit den Knöpfen der Leiste unten. #}
+<p class="lead">FRITS liegt nur in diesem Browser auf diesem Gerät. {{ info_i("Löschst du die Browserdaten (Verlauf oder Websitedaten löschen) oder gibst das Gerät weg, ist sonst alles weg. Rechnungen und Belege musst du aber 8 bis 10 Jahre aufheben.", "Warum?") }}</p>
+<section class="card" id="sichern">
+  <h2>Sichern</h2>
+  <p>Eine Sicherung ist eine ZIP-Datei, die in deinem Download-Ordner landet. Leg sie dann dorthin, wo du auch andere wichtige Dateien aufhebst.</p>
+  <div class="row"><button type="button" class="primary" data-sicherung-laden>Sicherung herunterladen</button></div>
+  <p class="hint">Dein KI-Schlüssel ist nicht darin. Den gibst du auf einem neuen Gerät neu ein. Den Knopf gibt es auch unten in der Leiste.</p>
+</section>
+<section class="card">
+  <h2>Sicherung zurückholen</h2>
+  <p>Neues Gerät oder anderer Browser? Öffne FRITS dort und spiel die ZIP-Datei ein. Das ersetzt, was dort gerade in FRITS steht. Den jetzigen Stand lädt FRITS vorher zur Sicherheit herunter.</p>
+  <div class="row"><button type="button" data-sicherung-einspielen>Sicherung einspielen …</button></div>
+</section>
+{% else %}
 <p class="lead">Der ganze Ordner FRITS, verschlossen auf einem zweiten Datenträger, zum Beispiel einem USB-Stick oder in iCloud Drive. {{ info_i("Ein Mac kann kaputtgehen. Deine Rechnungen und Belege musst du aber 8 bis 10 Jahre aufheben.", "Warum?") }}</p>
 
 {% if zurueck %}
@@ -94,5 +109,6 @@
     <button>Auspacken</button>
   </form>
 </section>
+{% endif %}
 <script src="/static/lernen.js" defer></script>
 {% endblock %}

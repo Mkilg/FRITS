@@ -10,6 +10,7 @@
   {% block head %}{% endblock %}
 </head>
 <body data-effekte="{{ settings.effects }}"{% if sounds %} data-frits-sound="on" data-frits-sound-base="{{ sounds }}"{% endif %}>
+<a class="zum-inhalt" href="#inhalt">Zum Inhalt springen</a>
 {% set nav_orte = [("/", "Heute"), ("/invoices", "Rechnungen"), ("/expenses", "Ausgaben"), ("/customers", "Kunden"), ("/steuer", "Steuer-Quest")] %}
 {% set nav_gruppen = {"/invoices": ["/invoices", "/drafts", "/quotes"], "/expenses": ["/expenses", "/receipts", "/euer", "/ustva"]} %}
 {% set ns_ort = namespace(ort="") %}
@@ -65,18 +66,24 @@
   {% endif %}
 </header>
 {% set cues = flashes | selectattr("cue") | map(attribute="cue") | list %}
-<main{% if cues and sounds %} data-cue="{{ cues[-1] }}"{% endif %}>
+<main id="inhalt" tabindex="-1"{% if cues and sounds %} data-cue="{{ cues[-1] }}"{% endif %}>
+  {% if beispiel_aktiv and not nav.startswith("/beispiel") and nav != "/" %}{# Heute has the "Probier mal" card instead #}
+  <div class="beispiel-leiste" role="note"><span><strong>Beispiel-Werkstatt:</strong> Alles hier ist ausgedacht.<span class="breit-nur"> Probier ruhig alles aus.</span></span> <a class="button tiny" href="/beispiel/ende">Selbst loslegen</a></div>
+  {% endif %}
   {% block flashes %}
   {# Lena (Runde 82): bei 320×568 lag die Warnung unter dem „Gebucht“-Kasten, hinter der Tab-Leiste. Warnungen zuerst. #}
   {% for f in (flashes | selectattr("kind", "equalto", "warnung") | list) + (flashes | rejectattr("kind", "equalto", "warnung") | list) %}{% if f.text %}
   <div class="flash {{ f.kind }}{{ ' mit-stempel' if f.stamp }}" role="status"{% if f.feld %} data-feld="{{ f.feld }}"{% endif %}>{{ f.text }}{% if f.stamp %} <span class="stempel stempel-{{ f.stamp | lower }}" aria-hidden="true">{{ f.stamp }}</span>{% endif %}{% if f.link %} <a class="button tiny" href="{{ f.link }}">{{ f.link_text }}</a>{% endif %}{% if f.mehr %}<details class="flash-mehr"><summary>Was heißt das?</summary>{{ f.mehr }}</details>{% endif %}{% if f.knopf %} <button class="tiny" form="{{ f.knopf[0] }}" name="{{ f.knopf[1] }}" value="{{ f.knopf[2] }}">{{ f.knopf[3] }}</button>{% endif %}{% if f.abhaken %} <form method="post" action="/aufgaben/{{ f.abhaken }}/abhaken" class="rueckgaengig" data-leise><input type="hidden" name="token" value="{{ token }}"><input type="hidden" name="back" value="{{ nav }}"><button class="tiny">Abhaken</button></form>{% endif %}{% if f.undo %} <form method="post" action="/rueckgaengig" class="rueckgaengig"><input type="hidden" name="token" value="{{ token }}"><button class="tiny">Rückgängig</button></form>{% endif %}</div>
   {% endif %}{% endfor %}
   {% endblock %}
+  {# Target of the "Ansehen und selbst eintragen" button on the inbox note without AI #}
+  <form id="inbox-selbst" method="post" action="/inbox/selbst" hidden><input type="hidden" name="token" value="{{ token }}"></form>
   {% if nav_ort in nav_gruppen and nav in nav_gruppen[nav_ort] %}{% include "_reiter.html" %}{% endif %}
   {% block content %}{% endblock %}
 </main>
 <footer class="bottom">
   {% if settings.strict_local %}Strikter Modus: Nur die lokale KI wird benutzt.
+  {% elif nav.startswith("/setup") and not settings.setup_done %}{% if im_browser() %}Deine Daten bleiben in diesem Browser auf diesem Gerät. Löschst du die Browserdaten, sind sie weg: Mach ab und zu eine Sicherung (unten links).{% else %}FRITS läuft nur auf diesem Gerät. Deine Daten bleiben hier.{% endif %}
   {% elif not ai_on %}Noch keine KI eingerichtet: FRITS arbeitet ohne. Einrichten unter <a href="/settings">Einstellungen</a>.
   {% else %}KI: {{ providers.get(settings.provider, settings.provider) }}. Namen, Adressen und Kontonummern werden vorher auf diesem Computer geschwärzt.{% endif %}
 </footer>

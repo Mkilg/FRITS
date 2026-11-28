@@ -265,6 +265,13 @@ def build(local_pyodide: Path | None) -> None:
     link_onnxruntime(DIST / "vendor" / "transformers" / "transformers.web.min.js")
 
     shutil.copytree(ROOT / "src/frits/web/static", DIST / "static")
+    # The service worker serves /app/static/… straight from dist/static, so the sounds the app
+    # mounts at /static/sounds must be there too (tester Mia 2026-11-28: frits-sound.js was a 404).
+    shutil.copytree(
+        ROOT / "src/frits/assets/sounds",
+        DIST / "static" / "sounds",
+        ignore=shutil.ignore_patterns("preview.html"),
+    )
     for name in SHELL_FILES:
         shutil.copy2(HERE / name, DIST / name)
     shutil.copy2(ROOT / "src/frits/web/static/fry.svg", DIST / "fry.svg")

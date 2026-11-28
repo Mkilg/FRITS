@@ -139,7 +139,12 @@
           if (ok && !geschafft) {
             geschafft = true;
             gekonnt += 1;
-            if (gekonnt === fragen.length) fertig();
+            if (gekonnt === fragen.length) {
+              fertig();
+              if (!erster && stand && richtig < fragen.length) {
+                stand.textContent = richtig + " von " + fragen.length + " beim ersten Versuch richtig, den Rest beim zweiten. Geschafft! 🎉";
+              }
+            }
           }
           if (!erster) return;
           erster = false;
@@ -148,7 +153,9 @@
           if (beantwortet === fragen.length && stand) {
             stand.textContent = richtig === fragen.length
               ? (fragen.length > 1 ? "🎉 Alle richtig beim ersten Versuch!" : "🎉 Richtig!")
-              : richtig + " von " + fragen.length + " beim ersten Versuch richtig. Gut gemacht!";
+              : gekonnt === fragen.length
+                ? richtig + " von " + fragen.length + " beim ersten Versuch richtig, den Rest beim zweiten. Geschafft!"
+                : richtig + " von " + fragen.length + " beim ersten Versuch richtig. Tipp bei den roten nochmal eine andere Antwort an, dann ist die Übung geschafft.";
             stand.classList.add("fertig");
           }
         });
@@ -491,6 +498,8 @@
       new Date().toLocaleDateString("de-DE", { day: "numeric", month: "long", year: "numeric" });
     titel.textContent = offen.length ? "Fast geschafft!" : "Geschafft!";
     stempel.hidden = offen.length > 0;
+    var satz = kurs.querySelector("[data-urkunde-satz]");
+    if (satz) satz.hidden = offen.length > 0;
     hinweis.hidden = !offen.length;
     hinweis.textContent = "";
     if (offen.length) {

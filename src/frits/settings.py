@@ -160,6 +160,9 @@ class Settings:
     # How often Fritz wants to do his paperwork (frits.haustier.VORSATZ); the streak builds on it
     vorsatz: str = "woechentlich"
     setup_done: bool = False
+    # The setup step Fritz last saw, so a reload (the browser version starts at "/") brings him
+    # back there instead of skipping the rest or starting over. Empty once the setup is done.
+    setup_schritt: str = ""
     backup_dir: str = ""  # where FRITS puts its locked backups (USB stick, iCloud Drive)
     # "Bei mir läuft es anders": Fritz's own words, added to the Verfahrensdokumentation
     verfahren_notiz: str = ""

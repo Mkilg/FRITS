@@ -69,6 +69,10 @@ def accept_quote(conn, number: str) -> int:
         return row["draft_id"]
     draft = Draft.from_json(row["data"])
     draft.source_file = f"Angebot {number}"
+    # The quote's data still says kind="quote"; the draft must make an invoice now, with the tax
+    # rules of the day the invoice is written (tester round 2026-11-28: it made a 2nd quote).
+    draft.kind = "invoice"
+    draft.tax = None
     draft.questions = []
     draft.warnings = []
     with store.transaction(conn):

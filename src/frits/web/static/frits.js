@@ -48,7 +48,9 @@
     no.addEventListener("click", function () { answer(false); });
     d.addEventListener("cancel", function () { answer(false); });
     d.showModal();
-    yes.focus();
+    // Nora (2026-11-28): Zweimal Enter vergab sonst die Rechnungsnummer. Der Fokus steht auf
+    // „Noch nicht“; wer wirklich will, tippt oder klickt den Knopf daneben.
+    no.focus();
   }
 
   document.addEventListener("submit", function (e) {
@@ -356,6 +358,15 @@
       if (!d.contains(e.target)) d.removeAttribute("open");
     });
   });
+  // Escape closes it, and the focus goes back to "Mehr" (Nora 2026-11-28)
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll("details.mehr[open]").forEach(function (d) {
+      d.removeAttribute("open");
+      var s = d.querySelector("summary");
+      if (s) s.focus();
+    });
+  });
   // ...and opens towards the side where there is room, so it never sticks out of a narrow window.
   document.querySelectorAll("details.mehr").forEach(function (d) {
     d.addEventListener("toggle", function () {
@@ -571,15 +582,78 @@
           each(field, field.name + "#" + seen[field.name]);
         });
       }
-      if (error && saved) {
+      function zurueck(saved, seiteGilt) {
+        // The draft's table may have had more rows than the page that comes back (rows that
+        // were only typed, never saved): add empty rows first, or those lines get lost
+        // (tester Ahmet 2026-11-28: one bad price and both new lines were gone).
+        var rows = 0;
+        Object.keys(saved).forEach(function (k) {
+          var m = /^description#(\d+)$/.exec(k);
+          if (m) rows = Math.max(rows, Number(m[1]));
+        });
+        var blanks = form.querySelectorAll("tbody tr.blank");
+        var vorlage = blanks[blanks.length - 1];
+        while (vorlage && form.querySelectorAll('[name="description"]').length < rows) {
+          var neu = vorlage.cloneNode(true);
+          neu.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+          neu.querySelectorAll("select").forEach(function (sel) { sel.selectedIndex = 0; });
+          vorlage.after(neu);
+          vorlage = neu;
+        }
         places(function (field, i) {
           var was = saved[i];
           if (!was || was.n !== field.name) return;
+          // The page knows better for these (a customer just chosen on "Neuer Kunde")
+          if (seiteGilt && seiteGilt.indexOf(field.name) >= 0 && field.value) return;
           if (field.type === "radio" || field.type === "checkbox") field.checked = was.c;
           else field.value = was.v;
         });
         var box = form.closest("details");
         if (box) box.open = true;
+        // Sum and "Bevor daraus eine Rechnung wird" follow the rows again (tester Leonie
+        // 2026-11-28: after an error the page said "Gesamt 0,00 €", the rows were still there)
+        var feld = form.querySelector('[name="description"]');
+        if (feld) feld.dispatchEvent(new Event("input", { bubbles: true }));
+      }
+      function sammeln() {
+        var data = {};
+        places(function (field, i) {
+          if (/^(file|hidden|password|submit|button)$/.test(field.type)) return;
+          data[i] = { n: field.name, v: field.value, c: field.checked };
+        });
+        return data;
+      }
+      if (error && saved) zurueck(saved);
+      // A draft keeps what was typed when Fritz leaves without saving: a tap on the tab bar,
+      // or the phone reloading the page after a switch to Mail (tester Leonie 2026-11-28:
+      // "Ich tippe zwei Positionen, gehe kurz zu Heute, und alles ist leer").
+      var offenKey = "frits-offen-" + form.getAttribute("data-merken");
+      var geaendert = false;
+      var abgeschickt = false;
+      if (/^entwurf-/.test(form.getAttribute("data-merken") || "")) {
+        var offen = null;
+        try { offen = JSON.parse(sessionStorage.getItem(offenKey) || "null"); } catch (e) { offen = null; }
+        if (offen && !error) {
+          zurueck(offen, ["customer"]);
+          geaendert = true;
+          var note = document.createElement("p");
+          note.className = "flash flash-hier";
+          note.setAttribute("role", "status");
+          note.textContent = "Deine Eingaben von vorhin sind wieder da. Noch nicht gespeichert.";
+          var vor = form.querySelector(".actions");
+          if (vor) vor.parentNode.insertBefore(note, vor);
+        }
+        if (error && saved) geaendert = true;  // kept after an error, also on a reload (Paul)
+        form.addEventListener("input", function () { geaendert = true; });
+        form.addEventListener("change", function () { geaendert = true; });
+        var sichern = function () {
+          if (!geaendert || abgeschickt) return;
+          try { sessionStorage.setItem(offenKey, JSON.stringify(sammeln())); } catch (e) { /* egal */ }
+        };
+        window.addEventListener("pagehide", sichern);
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "hidden") sichern();
+        });
       }
       // Point at the field the note is about: red frame, cursor in it, number selected.
       var feld = error && error.getAttribute("data-feld");
@@ -620,14 +694,45 @@
         }, { once: true });
       }
       form.addEventListener("submit", function () {
-        var data = {};
-        places(function (field, i) {
-          if (/^(file|hidden|password|submit|button)$/.test(field.type)) return;
-          data[i] = { n: field.name, v: field.value, c: field.checked };
-        });
-        try { sessionStorage.setItem(key, JSON.stringify(data)); } catch (e) { /* egal */ }
+        abgeschickt = true;
+        try {
+          sessionStorage.setItem(key, JSON.stringify(sammeln()));
+          sessionStorage.removeItem(offenKey);
+        } catch (e) { /* egal */ }
       });
     });
+  })();
+
+  // Rechnungen: Filter-Pillen und Suche (Tester Paul 2026-11-28: 25 Kunden, keine Suche)
+  (function () {
+    var box = document.querySelector("[data-rechnungs-filter]");
+    var table = document.querySelector("table.rechnungen");
+    if (!box || !table) return;
+    var suche = box.querySelector("[data-suche]");
+    var nichts = box.querySelector("[data-nichts]");
+    var filter = "alle";
+    function zeigen() {
+      var q = suche ? suche.value.trim().toLowerCase() : "";
+      var sichtbar = 0;
+      table.querySelectorAll("tbody tr").forEach(function (tr) {
+        var status = (tr.getAttribute("data-status") || "").split(" ");
+        var passt = filter === "alle" || status.indexOf(filter) >= 0;
+        if (passt && q) passt = tr.textContent.toLowerCase().indexOf(q) >= 0;
+        tr.hidden = !passt;
+        if (passt) sichtbar += 1;
+      });
+      if (nichts) nichts.hidden = sichtbar > 0;
+    }
+    box.querySelectorAll("[data-filter]").forEach(function (knopf) {
+      knopf.addEventListener("click", function () {
+        filter = knopf.getAttribute("data-filter");
+        box.querySelectorAll("[data-filter]").forEach(function (k) {
+          k.setAttribute("aria-pressed", k === knopf ? "true" : "false");
+        });
+        zeigen();
+      });
+    });
+    if (suche) suche.addEventListener("input", zeigen);
   })();
 
   // Browsers skip autofocus inside the app's frame: put the cursor there by hand, unless an

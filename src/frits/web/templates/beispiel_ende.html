@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block title %}Selbst loslegen · FRITS{% endblock %}
+{% block content %}
+<section class="hello">
+  <div class="mascot-big">{{ mascot("welcome") }}</div>
+  <p class="speech">Schön, dass du bleibst! Ich räume Kims Werkstatt weg, dann richten wir deine ein.</p>
+</section>
+
+<form method="post" action="/beispiel/ende" class="card form beispiel-ende">
+  <input type="hidden" name="token" value="{{ token }}">
+  <h1>Beispiel wegräumen</h1>
+  <p>Das verschwindet, weil es nur ausgedacht war:</p>
+  <ul class="plain checklist">
+    <li>{{ weg.kunden }} {{ "Kunde" if weg.kunden == 1 else "Kunden" }}, {{ weg.rechnungen }} {{ "Rechnung" if weg.rechnungen == 1 else "Rechnungen" }}{% if weg.entwuerfe %}, {{ weg.entwuerfe }} {{ "Entwurf" if weg.entwuerfe == 1 else "Entwürfe" }}{% endif %}{% if weg.angebote %}, {{ weg.angebote }} {{ "Angebot" if weg.angebote == 1 else "Angebote" }}{% endif %} und {{ weg.ausgaben }} {{ "Ausgabe" if weg.ausgaben == 1 else "Ausgaben" }}</li>
+    <li>Kims Angaben, Frittes Salzkörner und alles, was du hier ausprobiert hast</li>
+  </ul>
+  <p>Das bleibt: wie FRITS klingt und feiert{% if ai_on %} und deine KI{% endif %}.</p>
+  {% if weg.steuer_dateien %}
+  <div class="lesson"><strong>Aus der Steuer-Quest:</strong> {{ weg.steuer_dateien }} {{ "Datei" if weg.steuer_dateien == 1 else "Dateien" }}, die du dort abgelegt hast, lösche ich nicht, falls sie echt waren. {% if im_browser() %}Sie bleiben in diesem Browser und stecken in jeder Sicherung.{% else %}Sie kommen im FRITS-Ordner in „{{ beiseite }}“.{% endif %}</div>
+  {% endif %}
+  <div class="row actions">
+    <a class="button quiet" href="/">Noch ein bisschen schauen</a>
+    <button class="primary">Wegräumen und einrichten</button>
+  </div>
+</form>
+{% endblock %}

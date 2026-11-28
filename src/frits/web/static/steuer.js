@@ -483,6 +483,9 @@
       zeige(jetzt + 1);
     });
     document.addEventListener("keydown", function (e) {
+      // Nora (2026-11-28): Enter und Leertaste auf einem Link oder Knopf („Intro überspringen“,
+      // Menü) blätterten nur weiter, statt ihn zu öffnen. Die gehören dem Element.
+      if (e.target.closest && e.target.closest("a, button, input, select, textarea, summary, [contenteditable]")) return;
       if (e.key === " " || e.key === "ArrowRight" || e.key === "Enter") {
         if (jetzt < szenen.length - 1) { e.preventDefault(); zeige(jetzt + 1); }
       }

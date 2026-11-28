@@ -55,7 +55,7 @@
         return;
       }
       // Wörter zum Antippen, alles andere bleibt einfacher Text
-      var re = /[A-Za-zÄÖÜäöüßà-ÿ0-9][A-Za-zÄÖÜäöüßà-ÿ0-9@._+\-]*[A-Za-zÄÖÜäöüßà-ÿ0-9]|[A-Za-zÄÖÜäöüßà-ÿ0-9]/g;
+      var re = /[A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F][A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F@._+\-]*[A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]|[A-Za-z0-9\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]/g;
       var pos = 0, m;
       while ((m = re.exec(t.text)) !== null) {
         if (m.index > pos) ergebnis.appendChild(document.createTextNode(t.text.slice(pos, m.index)));
@@ -89,8 +89,24 @@
     });
 
     hinweiseMalen(r);
+    heikelMalen(feld.value);
     $("[data-nur-text]").textContent = r.geschwaerzt;
     $("[data-prompt]").textContent = S.prompt(r.geschwaerzt, aufgabeFeld.value);
+  }
+
+  var HEIKEL_TEXT = {
+    gesundheit: "Das sieht nach <strong>Gesundheitsangaben</strong> aus (Diagnosen, Medikamente, Versicherung).",
+    kinder: "Das sieht nach <strong>Kindern oder Schule</strong> aus. Klasse, Schule und Ort verraten oft, wer gemeint ist, auch ohne Namen.",
+  };
+  function heikelMalen(text) {
+    var box = $("[data-heikel]");
+    if (!box) return;
+    var arten = S.heikel(text);
+    box.hidden = !arten.length;
+    if (!arten.length) { box.innerHTML = ""; return; }
+    box.innerHTML = "⚠️ " + arten.map(function (a) { return HEIKEL_TEXT[a]; }).join(" ") +
+      " Solche Texte sind auch geschwärzt heikel. Fritte rät: lieber eine KI auf deinem Gerät oder gar keine." +
+      " <a href=\"kurs.html#sensibel-treppe\">Welche Stufe passt?</a>";
   }
 
   function hinweiseMalen(r) {

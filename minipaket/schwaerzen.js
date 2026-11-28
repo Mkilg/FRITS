@@ -15,11 +15,14 @@
   "use strict";
 
   var MAX_TEXT = 20000;
-  var BUCHSTABE = /[A-Za-z0-9ÄÖÜäöüßÀ-ÿ_]/;
-  var CAP = "[A-ZÄÖÜ][a-zäöüßà-ÿ]+(?:-[A-ZÄÖÜ][a-zäöüßà-ÿ]+)?";
+  // Buchstaben auch aus Türkisch, Polnisch, Tschechisch & Co. (ı ş ğ ł ś č ř …): "Yıldız" ist ein Name.
+  var GROSS = "A-ZÀ-ÖØ-ÞĀĂĄĆĈĊČĎĐĒĔĖĘĚĜĞĠĢĤĦĨĪĬĮİĴĶĹĻĽĿŁŃŅŇŌŎŐŒŔŖŘŚŜŞŠŢŤŦŨŪŬŮŰŲŴŶŸŹŻŽ";
+  var KLEIN = "a-zß-öø-ÿ\u0100-\u017F";
+  var BUCHSTABE = /[A-Za-z0-9_\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F]/;
+  var CAP = "[" + GROSS + "][" + KLEIN + "]+(?:-[" + GROSS + "][" + KLEIN + "]+)?";
   var SP = "[ \\t]+"; // nie über einen Zeilenumbruch: jede Zeile ist eine eigene Angabe
   var HAUSNR = "\\d{1,4}[ \\t]?[a-z]?(?:[ \\t]?[-–/][ \\t]?\\d{0,4}[ \\t]?[a-z]?)?(?![A-Za-zäöüß0-9])";
-  var STRASSE_ENDE = "(?:straße|strasse|str\\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee)";
+  var STRASSE_ENDE = "(?:straße|strasse|str\\.|weg|gasse|allee|platz|ring|damm|ufer|steig|pfad|chaussee|markt|hof|promenade|graben|anger|wall|stieg|kai)";
 
   // Ebenen: die kleinere gewinnt, wenn sich zwei Funde überlappen.
   var EIGEN = 0, MUSTER = 1, ANREDE = 2, VORNAME = 3;
@@ -32,7 +35,7 @@
     ["TEL", /(?:\+49|0049|\+43|\+41|0)[ \t\/()-]*\d(?:[ \t\/()-]*\d){5,13}(?!\d)/g],
     ["ADRESSE", new RegExp(
       "(?:" + CAP + "(?:" + SP + "|-)){0,2}(?:[A-ZÄÖÜ][a-zäöüß]*" + STRASSE_ENDE +
-      "|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer)" + SP + HAUSNR, "g")],
+      "|Straße|Strasse|Weg|Gasse|Allee|Platz|Ring|Damm|Ufer|Markt|Hof|Promenade|Graben)" + SP + HAUSNR, "g")],
     ["ADRESSE", new RegExp("(?:Am|An der|Im|Auf der|Zum|Zur)" + SP + CAP + SP + HAUSNR, "g")],
     ["ORT", new RegExp(
       "(?:D-)?\\d{5}" + SP + "(?!(?:Euro|EUR|Stunden|Stück|Kilometer|km)(?![a-zäöü]))" + CAP +
@@ -48,7 +51,9 @@
     "Patientennummer|Fallnummer|Policennummer|Personalnummer|Zählernummer|Kassenzeichen|" +
     "Buchungsnummer|Auftragsnummer|Rechnungsnummer|Rechnungs-?Nr\\.?|Referenz(?:nummer)?|" +
     "Unser Zeichen|Ihr Zeichen|Steuernummer|Identifikationsnummer|Steuer-?ID|IdNr\\.?|" +
-    "Ausweisnummer|Pass-?Nr\\.?|Kennzeichen)[ \\t]*[:.#]?[ \\t]*" +
+    "Ausweisnummer|Pass-?Nr\\.?|Kennzeichen|Vers\\.-?Nr\\.?|KVNR|" +
+    // auch zusammengesetzte Wörter: Mietvertrags-Nr., Versichertennr., Schüler-ID, Mitgliedsnr.
+    "[A-ZÄÖÜ][a-zäöüß]+(?:nummer|nr\\.?|-Nr\\.?|-ID))[ \\t]*[:.#]?[ \\t]*" +
     "([A-Za-z0-9ÄÖÜ][A-Za-z0-9ÄÖÜ\\-\\/.]{1,30}[A-Za-z0-9](?:[ \\t]\\d{2,6}){0,4})", "g");
   var STEUER_ID = /\d{2}[ \t]?\d{3}[ \t]?\d{3}[ \t]?\d{3}/g;
   var STEUER_ID_WORT = /(?:identifikations-?\s?nummer|steuer-?\s?id|id-?\s?nr\.?|idnr\.?|tin|steuerliche[n]?\s+id)[^\n\d]{0,25}$/i;
@@ -106,7 +111,9 @@
     "Sophie Stefan Stefanie Steffen Stephan Stephanie Susanne Svea Sven Svenja Swen Tanja Theo Theresa " +
     "Thomas Thorsten Tim Timo Tina Tobias Tom Torsten Udo Ulf Ulla Ulrich Ulrike Ursula Ute Uwe Valentin " +
     "Vanessa Vera Verena Viktor Viktoria Volker Walter Werner Wilhelm Willi Wolfgang Yasemin Yusuf " +
-    "Zeynep"
+    "Zeynep Mats Matti Emir Kerem Deniz Defne Leyla Ayşe Fatma Hatice Özlem Gül Hamza Omar Fatima Layla " +
+    "Ahmad Khaled Noor Łukasz Agnieszka Małgorzata Tomasz Krzysztof Paweł Michał Jakub Oksana Olena " +
+    "Iryna Dmytro"
   ).split(" ");
   var IST_VORNAME = {};
   VORNAMEN.forEach(function (n) { IST_VORNAME[n] = true; });
@@ -210,11 +217,17 @@
         else if (!(ch === " " || ch === "\t")) break;
         i += 1;
       }
+      var gefunden = false;
       for (var laenge = zeichen.length; laenge > 14; laenge -= 1) {
         if (ibanGueltig(zeichen.slice(0, laenge).join(""))) {
           funde.push(fund(m.index, enden[laenge - 1], "IBAN", text, MUSTER));
+          gefunden = true;
           break;
         }
+      }
+      // Vertippt? Eine deutsche IBAN (DE + 20 Ziffern) ist trotzdem eine IBAN, auch mit falscher Prüfziffer.
+      if (!gefunden && zeichen.length >= 22 && /^DE\d{20}$/.test(zeichen.slice(0, 22).join(""))) {
+        funde.push(fund(m.index, enden[21], "IBAN", text, MUSTER));
       }
     });
     return funde;
@@ -368,7 +381,7 @@
     Object.keys(zuordnung).forEach(function (p) {
       var e = zuordnung[p];
       if (e.art !== "PERSON") return;
-      (e.wert.match(/[A-Za-zÄÖÜäöüßà-ÿ-]{3,}/g) || []).forEach(function (wort) {
+      (e.wert.match(/[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F-]{3,}/g) || []).forEach(function (wort) {
         if (gefunden.indexOf(wort) >= 0 || KEIN_NAME[wort]) return;
         var re = new RegExp(regexEscape(wort), "g"), m;
         while ((m = re.exec(rest)) !== null) {
@@ -412,6 +425,15 @@
       .replace("{text}", function () { return geschwaerzt; });
   }
 
+  // Manche Texte sind auch geschwärzt heikel: Gesundheit und Kinder. Dann sagt die Werkbank es laut.
+  var HEIKEL = [
+    ["gesundheit", /(?:Diagnose|Befund|Arztbrief|Klinik|Krankenhaus|Therapie|Medikament|Medikation|Tablette|Epilepsie|Allergie|Depression|Demenz|Diabetes|Krebs|Tumor|Psych|Behandlung|Krankenkasse|Versicherten|Pflegegrad|Arbeitsunfähig|Krankschreibung|\d+ ?mg(?![a-z]))|ICD-?10|(?:^|[^A-Za-z])[A-TV-Z]\d{2}\.\d/i],
+    ["kinder", /(?:Schüler|Schülerin|Klasse \d|Klassenfahrt|Kita|Kindergarten|Zeugnis|Förderplan|Erziehungsberechtigt|Jugendamt|Elternbrief|Elterngespräch)/i],
+  ];
+  function heikel(text) {
+    return HEIKEL.filter(function (h) { return h[1].test(text || ""); }).map(function (h) { return h[0]; });
+  }
+
   var ARTEN = {
     PERSON: "Name", GEHEIM: "Eigenes Wort", EMAIL: "E-Mail", TEL: "Telefon", IBAN: "IBAN",
     BIC: "BIC", ADRESSE: "Straße", ORT: "Postleitzahl und Ort", STEUERNR: "Steuernummer",
@@ -423,6 +445,7 @@
     schwaerzen: schwaerzen,
     zuruecksetzen: zuruecksetzen,
     prompt: prompt,
+    heikel: heikel,
     ARTEN: ARTEN,
     MAX_TEXT: MAX_TEXT,
     _intern: { ibanGueltig: ibanGueltig, steuerIdGueltig: steuerIdGueltig, VORNAMEN: VORNAMEN },
