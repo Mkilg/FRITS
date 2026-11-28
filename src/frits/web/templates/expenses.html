@@ -45,7 +45,8 @@
   </section>
   {% endif %}
   <section class="card" id="neu">
-    <h2>{{ "Diesen Beleg eintragen" if chosen else "Neue Ausgabe" }}</h2>
+    <h2>{{ "Diesen Beleg eintragen" if chosen else ("Ausgabe korrigieren" if korrektur else "Neue Ausgabe") }}</h2>
+    {% if korrektur %}<p class="hint">Du änderst die Buchung vom {{ korrektur.date.isoformat() | de_date }} bei {{ korrektur.vendor }}. Beim Speichern wird die alte gestrichen und bleibt fürs Finanzamt im Archiv. <a href="/expenses?year={{ korrektur.date.year }}">Abbrechen</a></p>{% endif %}
     {% if chosen and own_invoice %}
     <div class="flash{{ " error" if own_invoice == "sicher" }} eigene-rechnung">
       {% if own_invoice == "sicher" %}<p><strong>Das ist deine eigene Rechnung, keine Ausgabe.</strong> {{ info_i("Deine Kontonummer oder Steuernummer steht darauf. Als Rechnung von früher nachgetragen zählt sie als Einnahme.") }}</p>
@@ -54,14 +55,15 @@
     </div>
     {% endif %}
     {% set g = guessed or {} %}
-    {% if g %}{% set fehlt = [] %}{% if not g.gross %}{% set _ = fehlt.append("den Betrag") %}{% endif %}{% if not g.date %}{% set _ = fehlt.append("das Datum") %}{% endif %}
+    {% if g and not korrektur %}{% set fehlt = [] %}{% if not g.gross %}{% set _ = fehlt.append("den Betrag") %}{% endif %}{% if not g.date %}{% set _ = fehlt.append("das Datum") %}{% endif %}
     <p class="flash{{ ' error' if fehlt }}">Vorausgefüllt, hier auf deinem Computer gelesen. {% if fehlt %}Nicht gefunden habe ich {{ fehlt | join(" und ") }}: Bitte abtippen.{% else %}Bitte kurz prüfen.{% endif %}</p>{% endif %}
     <form method="post" action="/expenses" class="form" data-merken="ausgabe">
       <input type="hidden" name="token" value="{{ token }}">
       <input type="hidden" name="source_file" value="{{ chosen.filename if chosen else '' }}">
+      {% if korrektur %}<input type="hidden" name="ersetzt" value="{{ korrektur.id }}">{% endif %}
       <label class="field">Bezahlt am <input type="date" name="date" value="{{ g.date or ('' if g else today) }}" required {{ "class=imported" if g.date }} {{ "autofocus" if g and g.gross and not g.date }}></label>
       <label class="field">Bei wem? <input name="vendor" placeholder="z. B. Deutsche Bahn, Baumarkt" required value="{{ g.vendor or '' }}" {{ "class=imported" if g.vendor }}></label>
-      <label class="field">Wofür? <input name="description" placeholder="z. B. Fahrt zum Kunden, Schrauben"></label>
+      <label class="field">Wofür? <input name="description" placeholder="z. B. Fahrt zum Kunden, Schrauben" value="{{ g.description or '' }}"></label>
       <label class="field"><span>Betrag in € <span class="muted">(mit Steuer)</span></span> <input name="gross" inputmode="decimal" required value="{{ g.gross or '' }}" {{ "class=imported" if g.gross }} {{ "autofocus" if chosen and not g.gross }}></label>
       <label class="field">Umsatzsteuer auf dem Beleg
         <select name="vat_rate"{% if g.vat_rate is not defined %} data-raten="{{ ust_muster | tojson | forceescape }}"{% endif %}>
@@ -91,7 +93,7 @@
     <tr id="ausgabe-{{ e.id }}">
       <td class="a-datum">{{ e.date | de_date }}</td><td class="a-bei">{{ e.vendor }}</td><td class="a-wofuer">{{ e.description }}{% if e.source_file %} <a class="muted" href="/expenses/{{ e.id }}/beleg" target="_blank" rel="noopener">Beleg</a>{% endif %}</td>
       <td class="a-kat">{{ categories[e.category].label }}</td><td class="amount">{{ e.gross | eur }}</td>
-      <td class="actions"><form method="post" action="/expenses/{{ e.id }}/delete"><input type="hidden" name="token" value="{{ token }}"><button class="tiny quiet danger">Löschen</button></form></td>
+      <td class="actions"><a class="button tiny quiet" href="/expenses?korrigieren={{ e.id }}#neu">Korrigieren</a><form method="post" action="/expenses/{{ e.id }}/delete"><input type="hidden" name="token" value="{{ token }}"><button class="tiny quiet danger">Löschen</button></form></td>
     </tr>
     {% endfor %}
     </tbody>
