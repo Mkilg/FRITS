@@ -2213,12 +2213,35 @@ def create_app(
         return [dict(r) for r in rows]
 
     @app.get("/expenses", response_class=HTMLResponse)
-    def expenses_page(request: Request, year: int | None = None, receipt: int | None = None):
+    def expenses_page(
+        request: Request,
+        year: int | None = None,
+        receipt: int | None = None,
+        korrigieren: int | None = None,
+    ):
         year = _jahr(year) if year is not None else today().year
         conn = db()
         receipts = open_receipts(conn)
         chosen = next((r for r in receipts if r["id"] == receipt), None)
         guessed, own_invoice = _receipt_guess(chosen["filename"]) if chosen else ({}, "")
+        # Paul (Runde 2): Ausgaben ließen sich nur löschen. Korrigieren füllt das Formular mit
+        # der alten Buchung; beim Speichern wird sie gestrichen und bleibt im Archiv (GoBD).
+        korrektur = None
+        if korrigieren is not None and not chosen:
+            korrektur = next(
+                (e for e in expenses.list_expenses(ws.db) if e.id == korrigieren), None
+            )
+        if korrektur:
+            year = korrektur.date.year
+            rate = korrektur.vat_rate
+            guessed = {
+                "date": korrektur.date.isoformat(),
+                "vendor": korrektur.vendor,
+                "description": korrektur.description,
+                "gross": price_in(korrektur.gross),
+                "vat_rate": "" if rate is None else ("0" if rate == 0 else f"{rate.normalize()}"),
+                "category": korrektur.category,
+            }
         items = expenses.list_expenses(ws.db, year=year)
         return page(
             request,
@@ -2235,6 +2258,7 @@ def create_app(
             today=today().isoformat(),
             guessed=guessed,
             own_invoice=own_invoice,
+            korrektur=korrektur,
         )
 
     def _receipt_guess(filename: str) -> tuple[dict[str, str], str]:
@@ -2379,22 +2403,38 @@ def create_app(
                 feld=exc.feld if isinstance(exc, BillingError) else None,
             )
             return back("/expenses")
+        alt = None
+        if str(form.get("ersetzt") or "").isdigit():
+            alt = next(
+                (e for e in expenses.list_expenses(ws.db) if e.id == int(form["ersetzt"])), None
+            )
+            if alt and not expense.source_file:
+                expense = replace(expense, source_file=alt.source_file)
         twin = next(
             (
                 e
                 for e in expenses.list_expenses(ws.db, year=expense.date.year)
-                if e.date == expense.date
+                if (alt is None or e.id != alt.id)
+                and e.date == expense.date
                 and e.gross == expense.gross
                 and e.vendor.casefold().strip() == expense.vendor.casefold().strip()
             ),
             None,
         )
         expenses.add_expense(ws.db, expense)
-        flash(
-            f"Ausgabe gespeichert: {eur(expense.gross)} bei {expense.vendor}.",
-            cue="done",
-            stamp="Gebucht",
-        )
+        if alt and expenses.delete_expense(ws.db, alt.id):
+            flash(
+                f"Korrigiert: {eur(expense.gross)} bei {expense.vendor}. Die alte Buchung ist"
+                " gestrichen und bleibt fürs Finanzamt im Archiv.",
+                cue="done",
+                stamp="Gebucht",
+            )
+        else:
+            flash(
+                f"Ausgabe gespeichert: {eur(expense.gross)} bei {expense.vendor}.",
+                cue="done",
+                stamp="Gebucht",
+            )
         if twin:
             flash(
                 "Diese Ausgabe (Tag, Laden, Betrag) gibt es schon. War es derselbe Beleg, "

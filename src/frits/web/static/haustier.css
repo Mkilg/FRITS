@@ -858,3 +858,15 @@ h2 .hint .aussicht-mini { width: 36px; height: 24px; object-fit: cover; border-r
 .serie { display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap; }
 .serie.aus { color: var(--muted); }
 .serie.aus .zeichen-emoji, .serie.aus .zeichen-bild { filter: grayscale(1); opacity: .6; }
+/* Kai (Runde 2): Am Handy scrollte der Zähler Körner × Würze beim Ausspielen aus dem Bild.
+   Während die Show läuft, klebt er klein oben, die Karten laufen darunter durch. */
+@media (max-width: 600px) {
+  .kassensturz-show.laeuft .ks-rechnung { position: sticky; top: 0; z-index: 4; grid-template-columns: 1fr auto 1fr 1.25fr;
+    padding: .45rem; margin: -.3rem; border-radius: 6px; background: rgba(58, 33, 14, .94); box-shadow: 0 8px 16px rgba(20, 10, 2, .35); }
+  .kassensturz-show.laeuft .ks-rechnung .ks-box { padding: .25rem .2rem .3rem; }
+  .kassensturz-show.laeuft .ks-rechnung .ks-box strong, .kassensturz-show.laeuft .ks-ergebnis strong { font-size: 1.6rem; }
+  .kassensturz-show.laeuft .ks-ergebnis { grid-column: auto; padding: .25rem .3rem .3rem; }
+  .kassensturz-show.laeuft .ks-rechnung .ks-label { font-size: .62rem; letter-spacing: .05em; }
+  .kassensturz-show.laeuft .ks-fritte { display: none; }
+  .kassensturz-show.laeuft .ks-karten .spielkarte { scroll-margin-top: 6.5rem; }
+}

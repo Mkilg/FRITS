@@ -11,6 +11,7 @@ import pytest
 from conftest import FIXTURES
 from fastapi.testclient import TestClient
 
+from frits import expenses as expenses_mod
 from frits import store, system
 from frits.providers.recorded import RecordedProvider
 from frits.settings import Settings, Workspace
@@ -1637,3 +1638,37 @@ def test_kunde_firma_ohne_ansprechperson(client, ws):
     seite = client.get("/customers/lektorat-nord-gmbh").text
     assert '<input name="name" value="">' in seite  # keine doppelte Firma als Person
     assert "Trag einen Namen oder eine Firma ein" in post(client, "/customers", name="").text
+
+
+def test_ausgabe_korrigieren(client, ws):
+    """Paul (Runde 2): Ausgaben ließen sich nur löschen, nicht ändern."""
+    post(
+        client,
+        "/expenses",
+        date="2026-10-14",
+        vendor="Deutsche Bahn",
+        description="Fahrt zum Kunden",
+        gross="23,80",
+        vat_rate="0.07",
+        category="reisekosten",
+    )
+    alt = expenses_mod.list_expenses(ws.db)[0]
+    seite = client.get(f"/expenses?korrigieren={alt.id}").text
+    assert "Ausgabe korrigieren" in seite and f'name="ersetzt" value="{alt.id}"' in seite
+    assert 'value="23,80"' in seite and 'value="Fahrt zum Kunden"' in seite
+    assert '<option value="0.07" selected>' in seite
+    seite = post(
+        client,
+        "/expenses",
+        ersetzt=str(alt.id),
+        date="2026-10-14",
+        vendor="Deutsche Bahn",
+        description="Fahrt zum Kunden",
+        gross="32,80",
+        vat_rate="0.07",
+        category="reisekosten",
+    ).text
+    assert "Korrigiert: 32,80 €" in seite and "gibt es schon" not in seite
+    jetzt = expenses_mod.list_expenses(ws.db)
+    assert [e.gross for e in jetzt] == [Decimal("32.80")]
+    assert [e.id for e in expenses_mod.list_expenses(ws.db, struck=True)] == [alt.id]
