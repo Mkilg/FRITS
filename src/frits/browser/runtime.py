@@ -104,10 +104,11 @@ def _plain_sleep() -> None:
 
     try:
         import js
-
-        flag = js.Int32Array.new(js.SharedArrayBuffer.new(4))
-    except Exception:  # no shared memory: keep Pyodide's sleep
+    except ImportError:  # not in a browser
         return
+    if not getattr(js, "crossOriginIsolated", False):  # no shared memory: keep Pyodide's sleep
+        return
+    flag = js.Int32Array.new(js.SharedArrayBuffer.new(4))
 
     def sleep(seconds: float) -> None:
         if seconds > 0:
