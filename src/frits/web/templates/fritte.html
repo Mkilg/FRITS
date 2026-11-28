@@ -159,7 +159,26 @@
   {% endif %}
 </section>
 
-{% if haus_sichtbar %}
+{% set erster_preis = bau_preis(naechste) if naechste else 0 %}
+{% if not haus_sichtbar and naechste and f.guthaben < erster_preis %}
+{# Marie (28.11., Kai Runde 2): the house is there from day 1, but only as an outline with ONE goal.
+   All five stages with prices up to 900 would overwhelm a beginner (Lena), so the full list comes
+   after the third Kassensturz or once the first stage is affordable. Goal-gradient effect: a
+   visible goal that fills up keeps people going. #}
+{% set anteil = (f.guthaben / erster_preis * 100) | round | int if erster_preis else 0 %}
+<section class="card frittes-haus haus-umriss" id="haus">
+  <svg class="umriss" viewBox="0 0 120 100" width="120" height="100" aria-hidden="true" style="--anteil: {{ anteil }}">
+    <defs><clipPath id="haus-form"><path d="M10 48 L60 10 L110 48 V94 H10 Z"/></clipPath></defs>
+    <rect class="umriss-fuellung" x="0" y="{{ 94 - (84 * anteil / 100) }}" width="120" height="100" clip-path="url(#haus-form)"/>
+    <path class="umriss-linie" d="M10 48 L60 10 L110 48 V94 H10 Z M48 94 V68 H72 V94"/>
+  </svg>
+  <div>
+    <h2>Frittes Haus</h2>
+    <p>Noch <strong>{{ erster_preis - f.guthaben }} {{ "Salzkorn" if erster_preis - f.guthaben == 1 else "Salzkörner" }}</strong> bis zur {{ naechste.name }}. {{ info_i("Salzkörner gibt es beim Kassensturz für deinen Papierkram. Mit jeder Ausbaustufe bekommt Fritte mehr Platz im Gewürzregal und seltenere Gewürze.") }}</p>
+    <div class="umriss-leiste" role="progressbar" aria-label="Salzkörner bis zur {{ naechste.name }}" aria-valuemin="0" aria-valuemax="{{ erster_preis }}" aria-valuenow="{{ f.guthaben }}"><span style="width: {{ anteil }}%"></span></div>
+  </div>
+</section>
+{% elif haus_sichtbar or naechste %}
 <section class="card frittes-haus" id="haus">
   <h2>Frittes Haus <span class="hint">{% set ort_blick = picture("aussicht-" ~ AUSSICHT.get(ort.nummer, "")) %}{% if ort_blick %}<img class="aussicht-mini" src="{{ ort_blick }}" alt="" width="36" height="24">{% else %}<span class="warm-zeichen" aria-hidden="true">{{ ort.zeichen }}</span>{% endif %} {{ ort.name }}{% if ruf %} · Ruf {{ ruf }} (+{{ spiel.zahl(ruf * 0.5) }} Würze){% endif %}</span></h2>
   <ol class="zeitalter">

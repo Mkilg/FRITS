@@ -512,6 +512,17 @@ details[open] > summary::before { content: "▾ "; }
 .zimmer .pokalbrett i { font-style: normal; filter: drop-shadow(0 .2cqw .2cqw rgba(58, 36, 18, .3)); }
 
 /* ---------- seasons, the house's places, the shop preview ---------- */
+/* Frittes Haus as an outline from day 1 (Marie, 28.11.): one goal, filling up from the ground */
+.haus-umriss { display: flex; align-items: center; gap: 1.2rem; }
+.haus-umriss h2 { margin-top: 0; }
+.haus-umriss p { margin: 0 0 .6rem; }
+.haus-umriss > div { flex: 1; min-width: 0; }
+.umriss { flex: none; }
+.umriss-linie { fill: none; stroke: var(--eiche-dunkel); stroke-width: 2.5; stroke-dasharray: 6 5; stroke-linejoin: round; stroke-linecap: round; }
+.umriss-fuellung { fill: rgba(233, 189, 79, .45); }
+.umriss-leiste { height: 10px; border-radius: 999px; background: var(--creme); border: 1px solid var(--papier-schatten); overflow: hidden; }
+.umriss-leiste span { display: block; height: 100%; background: var(--ocker); border-radius: inherit; min-width: 4px; }
+@media (max-width: 420px) { .haus-umriss .umriss { width: 84px; height: 70px; } }
 .saison h2 .hint, .frittes-haus h2 .hint { font-weight: normal; font-size: var(--fs-klein); margin-left: .4rem; }
 .saison-thema { margin: .2rem 0 .6rem; font-weight: 600; color: var(--eiche-tief); }
 .saison-ziel .balken { height: .9rem; border-radius: 99px; background: var(--creme); border: 1px solid var(--papier-schatten); overflow: hidden; }
@@ -788,6 +799,13 @@ details[open] > summary::before { content: "▾ "; }
 /* nothing may give the find away before the lid is up */
 .truhe-show.zu .truhe-aktionen > :not([data-truhe-skip]), .truhe-show.zu .truhe-fair, .truhe-show.zu .truhe-mehr, .truhe-verdeckt .flash { visibility: hidden; }
 .truhe-show.wackelt .truhe-gross { animation: truhe-wackeln .3s ease-in-out 3; }
+/* waiting for the tap (Marie, 28.11.): a slow, small sway now and then, the chest is the button */
+.truhe-show.wartet .truhe-gross { cursor: pointer; animation: truhe-warten 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes truhe-warten { 0%, 70%, 100% { transform: rotate(0); } 78% { transform: rotate(-3deg); } 86% { transform: rotate(3deg); } 93% { transform: rotate(-1.5deg); } }
+.truhe-tippen { position: relative; z-index: 2; }
+.truhe-show.wartet .truhe-gross { font-size: 64px; }
+@media (max-width: 560px) { .truhe-show.wartet .truhe-gross { font-size: 52px; } }
+@media (prefers-reduced-motion: reduce) { .truhe-show.wartet .truhe-gross { animation: none; } }
 .truhe-show.funkelt .truhe-strahlen { animation: strahlen-drehen 6s linear infinite; }
 @keyframes truhe-wackeln { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-5deg); } 75% { transform: rotate(5deg); } }
 @keyframes strahlen-drehen { to { transform: rotate(360deg); } }
