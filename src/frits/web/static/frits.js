@@ -113,6 +113,33 @@
     });
   });
 
+  // Paul und Kai (Runde 2): Wer einen Namen aus der Preisliste wählt, bekommt Einheit und Preis gleich.
+  // Ein Preis, den jemand selbst eingetippt hat, bleibt stehen.
+  document.addEventListener("input", function (e) {
+    var field = e.target;
+    if (!field.matches || !field.matches("input[name=description][list]")) return;
+    var list = document.getElementById(field.getAttribute("list"));
+    if (!list) return;
+    var wanted = field.value.trim().toLowerCase();
+    var hit = null;
+    list.querySelectorAll("option").forEach(function (o) {
+      if (o.value.trim().toLowerCase() === wanted) hit = o;
+    });
+    if (!hit) return;
+    var row = field.closest("tr");
+    var unit = row && row.querySelector("select[name=unit]");
+    var price = row && row.querySelector("input[name=price]");
+    if (unit) unit.value = hit.getAttribute("data-unit");
+    if (price && (!price.value.trim() || price.hasAttribute("data-aus-liste"))) {
+      price.value = hit.getAttribute("data-price");
+      price.setAttribute("data-aus-liste", "");
+      price.dispatchEvent(new Event("input", { bubbles: true }));
+    }
+  });
+  document.addEventListener("input", function (e) {
+    if (e.isTrusted && e.target.matches && e.target.matches("input[name=price]")) e.target.removeAttribute("data-aus-liste");
+  });
+
   // "Im Text: 120 € übernehmen" puts that price into the field next to it.
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("[data-fill]");

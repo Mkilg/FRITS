@@ -1593,5 +1593,33 @@ def test_rechnungsliste_zeigt_was_offen_ist(client, ws):
     page = client.get("/invoices").text
     assert "Offen: <strong>1 Rechnung, 80,00 €</strong>" in page
     assert 'data-status="offen"' in page
+    # Paul (Runde 2): Die EÜR sagt, was noch offen ist und deshalb fehlt
+    assert (
+        "Noch nicht drin: 1 offene Rechnung aus 2026 über 80,00 €"
+        in client.get("/euer?year=2026").text
+    )
     post(client, "/invoices/2026-0001/paid")
     assert "Nichts offen. Alles bezahlt." in client.get("/invoices").text
+    assert "Noch nicht drin" not in client.get("/euer?year=2026").text
+
+
+def test_preisliste_schlaegt_im_entwurf_vor(client, ws):
+    """Paul und Kai (Runde 2): Die Preisliste griff erst nach dem Speichern."""
+    s = Settings.load(ws.settings_file)
+    s.prices = [{"name": "Pixel-Art-Sprite", "unit": "Stk", "price": "45"}]
+    s.save(ws.settings_file)
+    drop_and_read(client, ws, "01_notiz_meier.txt")
+    page = client.get(f"/drafts/{latest_draft(ws)}").text
+    assert '<datalist id="preisliste">' in page
+    assert 'value="Pixel-Art-Sprite" data-unit="Stk" data-price="45,00"' in page
+    assert 'list="preisliste"' in page and "z. B. Pixel-Art-Sprite" in page
+
+
+def test_neue_rechnung_laesst_keine_leeren_entwuerfe_liegen(client, ws):
+    """Paul (Runde 2): Jeder Klick auf „+ Neue Rechnung“ ließ einen leeren Entwurf zurück."""
+    erste = post(client, "/drafts/new").url.path
+    assert post(client, "/drafts/new").url.path == erste
+    assert post(client, "/drafts/new", kind="quote").url.path != erste  # Angebot bleibt eigen
+    mit_kunde = post(client, "/drafts/new", customer="erika-meier").url.path
+    assert mit_kunde == erste  # der leere Entwurf bekommt den Kunden
+    assert post(client, "/drafts/new").url.path != erste  # jetzt ist er nicht mehr leer

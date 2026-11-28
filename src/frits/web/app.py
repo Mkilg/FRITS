@@ -1103,9 +1103,22 @@ def create_app(
     async def drafts_new(request: Request):
         form = await request.form()
         kind = "quote" if form.get("kind") == "quote" else "invoice"
+        customer = customer_by(str(form.get("customer", "")))
+        conn = db()
+        # Paul (Runde 2): Jeder Klick auf „+ Neue Rechnung“ ließ einen leeren Entwurf liegen.
+        # Ein leerer Entwurf von Hand wird wieder benutzt statt einen zweiten anzulegen.
+        for row in conn.execute(
+            "SELECT id, data FROM drafts WHERE status = 'draft' AND job_id IS NULL ORDER BY id DESC"
+        ):
+            alt = Draft.from_json(row["data"])
+            leer = not (alt.lines or alt.customer_id or alt.customer_name)
+            if alt.source_file == "von Hand" and alt.kind == kind and leer:
+                set_customer(alt, customer)
+                save_draft(conn, row["id"], alt)
+                return back(f"/drafts/{row['id']}")
         draft = Draft(None, None, None, [], [], [], "von Hand", kind=kind)
-        set_customer(draft, customer_by(str(form.get("customer", ""))))
-        return back(f"/drafts/{new_draft(db(), draft)}")
+        set_customer(draft, customer)
+        return back(f"/drafts/{new_draft(conn, draft)}")
 
     @app.get("/drafts/{draft_id}", response_class=HTMLResponse)
     def draft_page(request: Request, draft_id: int):
@@ -2451,7 +2464,21 @@ def create_app(
         db()  # make sure the invoices table exists
         summary = euer.summarize(ws.db, year, settings().tax_mode)
         beispiel.gesehen(ws, "euer")
-        return page(request, "euer.html", year=year, summary=summary, this_year=today().year)
+        # Paul (Runde 2): Ein Verlust ohne Wort dazu, dass noch Rechnungen offen sind, erschreckt
+        offen = [
+            i
+            for i in list_invoices(db(), today())
+            if i["status"] in ("offen", "überfällig") and str(i["issue_date"]).startswith(str(year))
+        ]
+        return page(
+            request,
+            "euer.html",
+            year=year,
+            summary=summary,
+            this_year=today().year,
+            offen_anzahl=len(offen),
+            offen_summe=sum((Decimal(str(i["gross"])) for i in offen), Decimal(0)),
+        )
 
     @app.get("/euer/{year}.{kind}")
     def euer_export(year: int, kind: str):
