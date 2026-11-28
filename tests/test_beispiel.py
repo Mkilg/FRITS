@@ -85,7 +85,7 @@ def test_selbst_loslegen_clears_the_example_and_starts_the_setup(client, leer):
     seite = client.get("/beispiel/ende").text
     assert "3 Kunden, 3 Rechnungen, 1 Entwurf, 1 Angebot und 4 Ausgaben" in seite
     weiter = post(client, "/beispiel/ende")
-    assert str(weiter.url).endswith("/setup/choose_ai")
+    assert str(weiter.url).endswith("/setup/business_details")
     assert not beispiel.aktiv(leer)
     neu = Settings.load(leer.settings_file)
     assert neu.name == "" and neu.sound and not neu.setup_done

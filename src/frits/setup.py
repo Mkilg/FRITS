@@ -1,4 +1,4 @@
-"""The setup assistant: ten short steps, three of them small safety lessons Fritz can try himself.
+"""The setup assistant: seven short steps plus three small safety lessons Fritz can try himself.
 
 1. The redaction test shows what the AI would see, on this computer, without any AI.
 2. The trick document plays an AI that falls for a hidden instruction, and shows
@@ -19,12 +19,14 @@ from frits.redact import NER_MODELS, Mapping, redact
 from frits.schema import ExtractionResult, Item
 from frits.settings import Settings
 
+# Own details first, the AI after (tester Leonie, 28.11.: a stranger on a phone was asked for an
+# API key before her own name, and a console link is no use on a phone).
 STEPS = (
     "welcome",
-    "choose_ai",
-    "store_key",
     "business_details",
     "tax_status",
+    "choose_ai",
+    "store_key",
     "redaction_test",
     "trick_document",
     "permissions",
@@ -34,6 +36,9 @@ STEPS = (
 # How FRITS protects data: worth seeing once, but never in the way. "Überspringen" jumps to
 # first_invoice; the same lessons live on in the course "So funktionieren KI-Agenten" (/lernen).
 LEARNING_STEPS = ("redaction_test", "trick_document", "permissions")
+# What the step counter counts: "Schritt 2 von 7" scares less than "von 10", the lessons are
+# shown as "Lern-Teil 1 von 3" instead.
+MAIN_STEPS = tuple(s for s in STEPS if s not in LEARNING_STEPS)
 
 # Used when the mascot module (with its lines.json) isn't installed.
 FALLBACK_STEPS = {
@@ -47,7 +52,7 @@ FALLBACK_STEPS = {
     ),
     "choose_ai": (
         "thinking",
-        "Welche KI soll mir helfen?",
+        "Welche KI hilft dir?",
         (
             "Claude, OpenAI, OpenRouter oder "
             "eine KI ganz auf deinem Rechner. Du kannst das später ändern."
@@ -55,32 +60,32 @@ FALLBACK_STEPS = {
     ),
     "store_key": (
         "thinking",
-        "Dein Schlüssel bleibt bei dir",
+        "Dein KI-Schlüssel",
         "Ich speichere ihn nur auf diesem Gerät, nie in einer Datei.",
     ),
     "business_details": (
         "welcome",
-        "Wer schreibt die Rechnungen?",
+        "Deine Angaben",
         "Das steht später auf jeder Rechnung.",
     ),
     "tax_status": (
         "thinking",
-        "Kleinunternehmer oder mit Umsatzsteuer?",
-        "Wenn du unsicher bist, frag kurz deine Steuerberatung.",
+        "Mit Umsatzsteuer?",
+        "Oder Kleinunternehmer ohne? Wenn du unsicher bist, frag kurz deine Steuerberatung.",
     ),
     "redaction_test": (
         "thinking",
-        "Kurzer Datenschutz-Test",
+        "Datenschutz-Test",
         "Links das Original, rechts das, was die KI zu sehen bekommt.",
     ),
     "trick_document": (
         "warning",
-        "Ein kleiner Trick-Test",
+        "Der Trick-Test",
         "Dieses Dokument versucht, mir heimlich Befehle zu geben.",
     ),
     "permissions": (
         "warning",
-        "Was darf ich, was nicht?",
+        "Was darf ich?",
         "Verschicken, Löschen und Rechnungsnummern vergeben passiert nur, wenn du klickst.",
     ),
     "first_invoice": (
@@ -152,6 +157,37 @@ def step_info(key: str) -> dict:
     except (ImportError, KeyError, FileNotFoundError):
         mood, title, text = FALLBACK_STEPS[key]
         return {"mood": mood, "title": title, "text": text}
+
+
+def zaehler(key: str) -> tuple[int, int]:
+    """(number, total) for the counter on top. A lesson counts as the main step before it."""
+    i = STEPS.index(key)
+    while STEPS[i] in LEARNING_STEPS:
+        i -= 1
+    return MAIN_STEPS.index(STEPS[i]) + 1, len(MAIN_STEPS)
+
+
+# (label, step, field) for everything a finished invoice still needs. The done step names
+# each one with a link instead of a vague "Es fehlen noch Angaben" (tester Sanne, 28.11.).
+_PFLICHT = (
+    ("Name", "business_details", "name"),
+    ("Adresse", "business_details", "address"),
+    ("IBAN", "business_details", "iban"),
+    ("Stundensatz oder Preisliste", "business_details", "hourly_rate"),
+    ("Steuernummer", "tax_status", "steuernummer"),
+)
+
+
+def fehlende_angaben(settings: Settings) -> list[tuple[str, str, str]]:
+    """What a finished invoice still needs, in the order of the setup."""
+    da = {
+        "name": settings.name,
+        "address": settings.address,
+        "iban": settings.iban,
+        "hourly_rate": settings.hourly_rate > 0 or bool(settings.price_list),
+        "steuernummer": settings.steuernummer or settings.ust_id,
+    }
+    return [eintrag for eintrag in _PFLICHT if not da[eintrag[2]]]
 
 
 def neighbours(key: str) -> tuple[str | None, str | None]:

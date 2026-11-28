@@ -161,6 +161,8 @@ form { margin: 0; }
 .flash { background: var(--papierkarte); border: 1px solid var(--papier-schatten);
   box-shadow: inset 4px 0 0 var(--moos), var(--karten-schatten);
   color: #2d4419; padding: 0.7rem 1rem; border-radius: var(--radius); margin-bottom: 1rem; }
+.flash.warn { background: var(--warn-bg); border-color: #ecd08a; color: var(--ink);
+  box-shadow: inset 4px 0 0 var(--ocker), var(--karten-schatten); }
 .flash.error, .flash.warnung { background: #fbeee6; border-color: #eac3b0; color: var(--terrakotta-dunkel);
   box-shadow: inset 4px 0 0 var(--terrakotta), var(--karten-schatten); }
 .busy { color: var(--muted); font-style: italic; margin: 0.4rem 0 0; }
@@ -301,7 +303,17 @@ label.field { display: flex; flex-direction: column; gap: 0.2rem; margin-bottom:
 .steps .dot.done { background: var(--fry-dark); }
 .steps .dot.now { background: var(--fry); outline: 2px solid var(--fry-dark); }
 .steps .muted { margin-left: 0.5rem; font-size: var(--fs-klein); }
-.hello h1 { margin-bottom: 0.5rem; }
+.hello h1 { margin-bottom: 0.5rem; text-wrap: balance; }
+/* Second way in on the welcome page: clearly a button, not the quiet "Später einrichten" */
+button.zweit, .button.zweit { background: transparent; color: var(--eiche-dunkel); border: 1.5px solid var(--eiche-dunkel); font-weight: 600; }
+button.zweit:hover, .button.zweit:hover { background: var(--eiche-dunkel); color: var(--papier); }
+.zwei-wege .weg button { min-width: 12rem; }
+/* Fields a finished invoice still needs, when coming from the done step */
+.field.fehlt input, .field.fehlt textarea { border-color: var(--ocker); box-shadow: 0 0 0 2px var(--warn-bg); }
+.tag.fehlt { background: var(--warn-bg); color: var(--terrakotta-dunkel); border: 1px solid var(--ocker);
+  border-radius: 999px; padding: 0 0.5rem; font-size: var(--fs-mini); font-weight: 600;
+  display: inline-block; width: fit-content; align-self: flex-start; }
+.flash.fehlende ul { margin: 0.4rem 0; }
 .choice.big { padding: 0.6rem 0.8rem; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 0.5rem; }
 .choice.big:has(input:checked) { border-color: var(--fry-dark); background: var(--warn-bg); }
 .stimmung { flex-wrap: nowrap; align-items: flex-start; }
@@ -921,7 +933,13 @@ fieldset.vorsatz legend { margin-bottom: 0.4rem; }
 .zwei-wege .weg:first-child { border: 1.5px solid var(--ocker); background: var(--warn-bg); }
 .zwei-wege h2 { font-size: var(--fs-gross); margin: 0 0 0.3rem; }
 .zwei-wege p { margin: 0 0 0.8rem; flex: 1; }
-@media (max-width: 600px) { .zwei-wege { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .zwei-wege { grid-template-columns: 1fr; gap: 0.6rem; }
+  /* Both ways in above the fold on a phone (tester Leonie): shorter tiles */
+  .zwei-wege .weg { padding: 0.7rem 0.9rem; }
+  .zwei-wege .weg p { font-size: var(--fs-klein); margin-bottom: 0.6rem; }
+  .zwei-wege .weg button { width: 100%; }
+}
 .beispiel-oder { margin: 0.7rem 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0 0.4rem; font-size: var(--fs-klein); }
 .beispiel-oder button.quiet { text-decoration: underline; padding-left: 0; padding-right: 0; }
 .card.probier { border-left: 6px solid var(--moos); padding-top: 0.9rem; }

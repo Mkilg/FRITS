@@ -57,7 +57,7 @@ def post(client, step, **data):
 
 def test_first_start_opens_the_assistant(client):
     page = client.get("/", follow_redirects=True)
-    assert "Schritt 1 von 10" in page.text
+    assert "Schritt 1 von 7" in page.text
 
 
 def test_every_step_renders(client):

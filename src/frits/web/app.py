@@ -353,6 +353,7 @@ def _templates() -> Jinja2Templates:
         providers=PROVIDERS,
         supported=",".join(sorted(SUPPORTED)),
         im_browser=lambda: umgebung.IM_BROWSER,
+        geraet=umgebung.geraet,
         info_i=info_i,
     )
     return Jinja2Templates(env=env)
@@ -961,9 +962,13 @@ def create_app(
             if ai_ready(settings()):
                 flash(f"Im Eingang: {names}. Drück „Jetzt lesen lassen“, wenn du so weit bist.")
             else:
+                # Not green and not a dead end (tester Leonie, 28.11.): without an AI nothing
+                # will read it, so offer to look at it and write the invoice by hand.
                 flash(
-                    f"Im Eingang: {names}. Ich lese es, sobald die KI verbunden ist. "
-                    "Belege gehen auch ohne KI, unter Ausgaben."
+                    f"Im Eingang: {names}. Ohne KI lese ich es nicht von selbst. "
+                    "Schau es dir an und trag es selbst ein, das geht auch ohne KI.",
+                    "warn",
+                    knopf=("inbox-selbst", "action", "selbst", "Ansehen und selbst eintragen"),
                 )
         for problem in problems:
             flash(problem, "error")
@@ -2573,22 +2578,32 @@ def create_app(
         return back("/setup/welcome")
 
     @app.get("/setup/{step}", response_class=HTMLResponse)
-    def setup_route(request: Request, step: str):
+    def setup_route(request: Request, step: str, fehlt: str = ""):
         current = settings()
         if step in setup.STEPS and not current.setup_done and current.setup_schritt != step:
             replace(current, setup_schritt=step).save(ws.settings_file)
-        return setup_page(request, step)
+        # Coming from "Es fehlt noch …": mark the empty fields that a finished invoice needs
+        markieren = (
+            {f for _, s, f in setup.fehlende_angaben(current) if s == step} if fehlt else set()
+        )
+        return setup_page(request, step, fehlt=markieren)
 
     def setup_page(request: Request, step: str, **extra):
         if step not in setup.STEPS:
             raise HTTPException(404)
         current = settings()
         previous, following = setup.neighbours(step)
+        number, total = setup.zaehler(step)
+        info = setup.step_info(step)
+        if umgebung.IM_BROWSER:  # on a phone there is no "Computer" (tester Leonie, 28.11.)
+            info = {**info, "text": umgebung.geraet(info["text"])}
         context = {
             "step": step,
-            "info": setup.step_info(step),
-            "number": setup.STEPS.index(step) + 1,
-            "total": len(setup.STEPS),
+            "info": info,
+            "number": number,
+            "total": total,
+            "fehlende": setup.fehlende_angaben(current) if step == "done" else [],
+            "fehlt": set(),
             "previous": previous,
             "following": following,
             "ai_choices": setup.AI_CHOICES,
@@ -2720,7 +2735,7 @@ def create_app(
                 "Fritte gehen trotzdem. Die KI kannst du jederzeit nachtragen:",
                 link=("/settings#ki", "Einstellungen › KI"),
             )
-            return back("/setup/business_details")
+            return back(f"/setup/{setup.neighbours('store_key')[1]}")
         if action == "skip_learning":
             return back("/setup/first_invoice")
         if action == "sample":
@@ -2728,7 +2743,18 @@ def create_app(
             flash("Die Beispielnotiz liegt im Eingang. Auf „Heute“ kannst du sie lesen lassen.")
             return back(f"/setup/{following}")
         if step == "done":
-            flash("Alles eingerichtet.", cue="done")
+            fehlt = setup.fehlende_angaben(updated)
+            if fehlt:  # not "Alles eingerichtet" when the done step just said something is missing
+                flash(
+                    "Eingerichtet. Für die erste fertige Rechnung fehlt noch: "
+                    + ", ".join(label for label, _, _ in fehlt)
+                    + ". Entwürfe gehen schon.",
+                    "warn",
+                    cue="done",
+                    link=("/settings", "Jetzt ergänzen"),
+                )
+            else:
+                flash("Alles eingerichtet.", cue="done")
             return back("/")
         return back(f"/setup/{following}")
 
@@ -2775,7 +2801,7 @@ def create_app(
         if beispiel.aktiv(ws):
             beispiel.aufraeumen(ws, settings())
             flash("Das Beispiel ist weggeräumt. Jetzt richten wir dein eigenes FRITS ein.")
-        return back("/setup/choose_ai")
+        return back(f"/setup/{setup.STEPS[1]}")
 
     @app.post("/setup-spaeter", dependencies=guarded)
     def setup_later():
