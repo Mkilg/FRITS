@@ -349,6 +349,7 @@ async function step(name, fn) {
       await step(`Fenster ${width} px: keine Querlage, Leiste passt`, async () => {
         const v = await openFrits(profile, { width, height: width < 500 ? 844 : 900 });
         // The model line ("Schwärz-Modell lädt: 40 %") is there only while the model loads.
+        if (ECHT) await v.page.waitForFunction(() => document.documentElement.dataset.modell === "bereit", null, { timeout: 180000 });
         await v.page.waitForFunction(() => !document.getElementById("modell-status").textContent, null, { timeout: 120000 });
         const m = await v.page.evaluate(() => ({
           scroll: document.documentElement.scrollWidth - innerWidth,

@@ -222,6 +222,7 @@ function modellWacht() {
 
 function modellStatus(m) {
   const el = $("modell-status");
+  document.documentElement.dataset.modell = m.status; // for the tests: laedt, bereit, fehler, aus
   if (HANDY && m.status === "laedt" && !weiss("frits-modell-laedt")) merke("frits-modell-laedt", heute());
   if (m.status === "bereit") { merke("frits-modell-laedt", null); merke("frits-modell-abbrueche", null); }
   if (m.status === "fehler") merke("frits-modell-laedt", null);
