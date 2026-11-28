@@ -106,5 +106,29 @@ test("der fertige Prompt enthält nur Geschwärztes und die Aufgabe", () => {
 test("die Vornamen-Liste hat keine Doppelten und keine leeren Einträge", () => {
   const v = S._intern.VORNAMEN;
   assert.equal(new Set(v).size, v.length);
-  assert.ok(v.every((n) => /^[A-ZÄÖÜ][a-zäöüßé]+$/.test(n)), v.filter((n) => !/^[A-ZÄÖÜ][a-zäöüßé]+$/.test(n)).join());
+  const form = /^[A-ZÄÖÜŁ][a-zäöüßéşıćęłńśźżğ]+$/;
+  assert.ok(v.every((n) => form.test(n)), v.filter((n) => !form.test(n)).join());
+});
+
+test("Namen mit ı, ş, ł & Co. werden geschwärzt", () => {
+  const r = S.schwaerzen("Liebe Frau Yıldız,\nEmine Yıldız fehlt morgen.\nViele Grüße\nŁukasz Wiśniewski");
+  for (const w of ["Yıldız", "Emine", "Łukasz", "Wiśniewski"]) assert.ok(!r.geschwaerzt.includes(w), w + ": " + r.geschwaerzt);
+});
+
+test("Nummern in zusammengesetzten Wörtern: Mietvertrags-Nr., Versichertennr., Schüler-ID", () => {
+  const r = S.schwaerzen("Mietvertrags-Nr. MV-2019/0447\nVersichertennr.: A123456789\nSchüler-ID: 4471\nSeite 3");
+  for (const w of ["MV-2019/0447", "A123456789", "4471"]) assert.ok(!r.geschwaerzt.includes(w), w);
+  assert.ok(r.geschwaerzt.includes("Seite 3"));
+});
+
+test("eine vertippte deutsche IBAN wird trotzdem ganz geschwärzt", () => {
+  const r = S.schwaerzen("IBAN DE44 5205 0353 0000 1234 56 bitte");
+  assert.equal(r.geschwaerzt, "IBAN [IBAN_1] bitte");
+});
+
+test("heikel() merkt Gesundheit und Kinder", () => {
+  assert.deepEqual(S.heikel("Diagnose: Epilepsie, 200 mg"), ["gesundheit"]);
+  assert.deepEqual(S.heikel("Die Klasse 10b fährt auf Klassenfahrt"), ["kinder"]);
+  assert.deepEqual(S.heikel("Rechnung für die Gartenarbeit"), []);
+  assert.deepEqual(S.heikel("ICD G40.3"), ["gesundheit"]);
 });

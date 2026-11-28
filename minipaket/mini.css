@@ -292,7 +292,7 @@ mark.gruen { background: #dfeccb; color: var(--moos-dunkel); border-radius: 4px;
 .urkunde img { width: 120px; height: 250px; object-fit: contain; }
 .urkunde h2 { font-size: 1.6rem; margin: 0.4rem 0; }
 .urkunde .stempel { font-size: 1.2rem; margin: 0.6rem 0; }
-.fertig-zeile[hidden] { display: none; }
+.fertig-zeile[hidden], .stempel[hidden], [data-urkunde-satz][hidden] { display: none; }
 .fertig-zeile { display: flex; align-items: center; gap: 1rem; margin-top: 0.7rem; flex-wrap: wrap; }
 
 /* ---------- Kopierboxen ---------- */
