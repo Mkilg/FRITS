@@ -613,8 +613,11 @@ def create_app(
     def home(request: Request):
         conn = db()
         current = settings()
-        if not current.setup_done and not current.is_complete:
-            return back("/setup/welcome")
+        if not current.setup_done and (not current.is_complete or current.setup_schritt):
+            # Mid-setup (Tester 28.11.: a reload in step 5 skipped steps 5 to 10, so a
+            # tradesman with 19 % VAT stayed a Kleinunternehmer): back to the step he was on.
+            schritt = current.setup_schritt if current.setup_schritt in setup.STEPS else "welcome"
+            return back(f"/setup/{schritt}")
         drafts = _open_drafts(conn, current, today().year)
         invoices = list_invoices(conn, today())
         # A reminder with a new due date that hasn't passed yet: nothing to do until then,
@@ -666,6 +669,11 @@ def create_app(
                 quest_auftrag = None
             if quest_auftrag:
                 naechstes = "quest"
+            nie_gespielt = frage is None or (quest_auftrag or {}).get("art") == "start"
+            if not invoices and not waiting and nie_gespielt:
+                # Brand new (Tester 28.11.: Heute showed "Steuer 2025: Leg los" first): the
+                # first invoice is what FRITS is for. Someone already playing the quest keeps it.
+                naechstes = "erste"
         probier = beispiel.rundgang(ws, conn)
         if probier:
             # Kim's example workshop: Fritte is the guide, the list below says what to try
@@ -687,7 +695,7 @@ def create_app(
             "home.html",
             naechstes=naechstes,
             probier=probier,
-            beispiel_moeglich=naechstes == "angaben" and beispiel.ist_leer(ws, conn),
+            beispiel_moeglich=naechstes in ("angaben", "erste") and beispiel.ist_leer(ws, conn),
             quest_auftrag=quest_auftrag,
             drafts=drafts,
             overdue=overdue,
@@ -2526,6 +2534,9 @@ def create_app(
 
     @app.get("/setup/{step}", response_class=HTMLResponse)
     def setup_route(request: Request, step: str):
+        current = settings()
+        if step in setup.STEPS and not current.setup_done and current.setup_schritt != step:
+            replace(current, setup_schritt=step).save(ws.settings_file)
         return setup_page(request, step)
 
     def setup_page(request: Request, step: str, **extra):
@@ -2617,7 +2628,7 @@ def create_app(
             beispiel_gesperrt()
             return back(f"/setup/{step}")
         if step == "done":
-            updated = replace(updated, setup_done=True)
+            updated = replace(updated, setup_done=True, setup_schritt="")
         updated.save(ws.settings_file)
         stil_gewaehlt(form)
 
@@ -2663,6 +2674,13 @@ def create_app(
                 flash(str(exc), "error")
                 return back(f"/setup/{step}")
             return setup_page(request, step, demo=demo)
+        if action == "ohne_ki":
+            flash(
+                "Alles klar, erst mal ohne KI. Rechnungen von Hand, Ausgaben, Steuer-Quest und "
+                "Fritte gehen trotzdem. Die KI kannst du jederzeit nachtragen:",
+                link=("/settings#ki", "Einstellungen › KI"),
+            )
+            return back("/setup/business_details")
         if action == "skip_learning":
             return back("/setup/first_invoice")
         if action == "sample":
@@ -2722,7 +2740,7 @@ def create_app(
     @app.post("/setup-spaeter", dependencies=guarded)
     def setup_later():
         """Leave the setup for now. Heute then shows what's still missing."""
-        replace(settings(), setup_done=True).save(ws.settings_file)
+        replace(settings(), setup_done=True, setup_schritt="").save(ws.settings_file)
         flash("Du kannst die Einrichtung jederzeit in den Einstellungen fortsetzen.")
         return back("/")
 

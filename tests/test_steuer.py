@@ -3010,9 +3010,10 @@ def test_heute_nennt_den_naechsten_quest_schritt(client, ws):
         hourly_rate=Decimal(1),
         setup_done=True,
     ).save(ws.settings_file)
-    # Noch keine Quest: Heute zeigt den Einstieg (Lena, Runde 41)
+    # Noch keine Quest: Heute zeigt den Einstieg (Lena, Runde 41), neben der ersten Rechnung
+    # als Hauptschritt (Tester 28.11.: Neue kommen für Rechnungen)
     start = client.get("/").text
-    assert "Leg los" in start and 'class="button primary" href="/steuer"' in start
+    assert "Deine erste Rechnung" in start and 'href="/steuer">Steuer 2025 in der' in start
     fragebogen(client)
     page = client.get("/").text
     nxt = page[page.index('id="als-naechstes"') :]

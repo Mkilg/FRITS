@@ -96,6 +96,7 @@ def angaben(basis: Settings) -> Settings:
         hourly_rate=Decimal(60),
         prices=[{"name": "Workshop (halber Tag)", "unit": "Stk", "price": "240"}],
         setup_done=True,
+        setup_schritt="",
     )
 
 

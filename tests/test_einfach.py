@@ -55,7 +55,17 @@ def test_drafts_and_quotes_live_under_rechnungen(client):
     assert 'class="reiter"' not in client.get("/customers").text
 
 
-def test_heute_puts_one_next_step_first(client):
+def test_heute_puts_one_next_step_first(client, ws):  # noqa: F811
+    # Brand new: the first invoice comes before the quest (Tester 28.11.)
+    fresh = client.get("/").text
+    assert "Deine erste Rechnung" in fresh and "Leg los" not in fresh
+    from frits import store
+
+    store.connect(ws.db).execute(
+        "INSERT INTO invoices (number, customer, issue_date, paid_date, net, vat, gross)"
+        " VALUES ('2026-0001', 'Kundin', ?, ?, '10', '0', '10')",
+        (TODAY.isoformat(), TODAY.isoformat()),
+    )
     assert "Leg los" in client.get("/").text  # no quest yet: Heute shows how to start it
     client.app.state.quest_auftrag = lambda conn: None  # every Fundkiste packed
     calm = client.get("/").text

@@ -300,6 +300,14 @@ _BANK = re.compile(
 )
 
 
+_KLEIN = re.compile(r"§\s*19\s*UStG|Kleinunternehmer", re.IGNORECASE)
+_MIT_UST = re.compile(
+    r"(?:USt|MwSt|Umsatzsteuer|Mehrwertsteuer)\.?\s*(?:\(?\s*)?(?:19|7)\s*%"
+    r"|(?:19|7)\s*%\s*(?:USt|MwSt|Umsatzsteuer|Mehrwertsteuer)",
+    re.IGNORECASE,
+)
+
+
 def own_details(text: str, nlp) -> dict[str, str]:
     """Read Fritz's own details from one of his old invoices, on this computer and without AI.
 
@@ -342,6 +350,13 @@ def own_details(text: str, nlp) -> dict[str, str]:
     if addresses:
         texts = [a for a, _ in addresses]
         found["address"] = max(texts, key=lambda a: (texts.count(a), -texts.index(a)))
+
+    # Tax status, as the old invoice shows it (Tester 28.11.: "USt 19 %" on the invoice, but
+    # Kleinunternehmer stayed chosen). Only a suggestion: step 5 shows it, he decides.
+    if _KLEIN.search(text):
+        found["tax_mode"] = "kleinunternehmer"
+    elif _MIT_UST.search(text):
+        found["tax_mode"] = "regelbesteuerung"
 
     if nlp is not None:
         people = [e.text.strip() for e in nlp(text).ents if e.label_ == "PER" and " " in e.text]
