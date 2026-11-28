@@ -1034,6 +1034,28 @@ def create_app(
             return back("/check-me")
         return back(f"/chat/{key}#unterlagen")
 
+    @app.post("/inbox/selbst", dependencies=guarded)
+    def inbox_by_hand():
+        """Without an AI the inbox would wait forever (testers Ahmet and Jule, 2026-11-28): the
+        files go to "Bitte einmal ansehen", where Fritz can look at each one and write the
+        invoice or the receipt himself, or put it away. "Nochmal versuchen" brings it back later."""
+        from frits.pipeline import _move
+
+        moved = 0
+        for path in _inbox_files(ws):
+            target = _move(path, ws.check_me)
+            target.with_name(target.name + ".grund.txt").write_text(
+                "Noch keine KI verbunden. Schau sie dir an und mach selbst eine Rechnung oder "
+                "einen Beleg daraus, oder leg sie weg.",
+                encoding="utf-8",
+            )
+            moved += 1
+        if moved:
+            flash(
+                f"{moved} {'Datei liegt' if moved == 1 else 'Dateien liegen'} jetzt hier zum Ansehen."
+            )
+        return back("/check-me" if moved else "/")
+
     @app.post("/check-me/weglegen", dependencies=guarded)
     async def check_me_away(request: Request):
         path = _check_me_file((await request.form()).get("name"))
@@ -2054,10 +2076,22 @@ def create_app(
             return "Diese Datei kenne ich schon.", None
         if job["status"] == "receipt":
             expenses.init_db(ws.db)
+            # A struck (deleted) expense doesn't count: say so and offer it back instead of
+            # "nothing to do" (tester Ahmet 2026-11-28: the link led to an entry that wasn't there).
             booked = conn.execute(
-                "SELECT id, date FROM expenses WHERE source_file = ? ORDER BY id LIMIT 1",
+                "SELECT id, date, struck FROM expenses WHERE source_file = ?"
+                " ORDER BY struck IS NOT NULL, id LIMIT 1",
                 (job["filename"],),
             ).fetchone()
+            if booked and booked["struck"]:
+                year = booked["date"][:4]
+                return (
+                    "Diesen Beleg hattest du gelöscht. Unter „Gelöscht“ holst du ihn zurück.",
+                    (
+                        f"/expenses?year={year}&gestrichen={booked['id']}#gestrichen-{booked['id']}",
+                        "Zum gelöschten Beleg",
+                    ),
+                )
             if booked:
                 year = booked["date"][:4]
                 return (

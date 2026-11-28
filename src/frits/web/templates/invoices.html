@@ -3,7 +3,11 @@
 {% block content %}
 <div class="head-row">
   <h1>Rechnungen {{ info_i("Rechnungen werden nie gelöscht. Eine falsche Rechnung bekommt eine Stornorechnung, so bleiben die Nummern lückenlos, wie das Finanzamt es möchte.") }}</h1>
-  {% if not im_browser() %}<form method="post" action="/open/invoices" class="nur-maus"><input type="hidden" name="token" value="{{ token }}"><button class="quiet">Ordner öffnen</button></form>{% endif %}
+  {# Testers Ahmet and Brigitte (2026-11-28): on "Rechnungen" nobody found how to write one #}
+  <div class="row">
+    {% if not im_browser() %}<form method="post" action="/open/invoices" class="nur-maus"><input type="hidden" name="token" value="{{ token }}"><button class="quiet">Ordner öffnen</button></form>{% endif %}
+    <form method="post" action="/drafts/new"><input type="hidden" name="token" value="{{ token }}"><button class="primary">+ Neue Rechnung</button></form>
+  </div>
 </div>
 {% if invoices %}
 <div class="table-wrap"><table class="table rechnungen">

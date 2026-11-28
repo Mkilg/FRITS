@@ -98,6 +98,9 @@
   {% endif %}
   {% if waiting %}
   <p><strong>{{ waiting | length }} {{ "Datei wartet" if waiting | length == 1 else "Dateien warten" }}</strong>: {{ waiting | map(attribute="name") | join(", ") }}</p>
+  {% if not ai_ready %}
+  <form method="post" action="/inbox/selbst"><input type="hidden" name="token" value="{{ token }}"><button>Ohne KI ansehen und selbst eintragen</button></form>
+  {% endif %}
   {% if ai_ready and naechstes != "lesen" %}
   <form method="post" action="/inbox/process" data-busy="Ich lese gerade. Das dauert einen Moment.">
     <input type="hidden" name="token" value="{{ token }}">

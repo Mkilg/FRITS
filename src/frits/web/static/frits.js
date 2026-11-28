@@ -507,6 +507,23 @@
         });
       }
       if (error && saved) {
+        // The draft's table may have had more rows than the page that comes back (rows that
+        // were only typed, never saved): add empty rows first, or those lines get lost
+        // (tester Ahmet 2026-11-28: one bad price and both new lines were gone).
+        var rows = 0;
+        Object.keys(saved).forEach(function (k) {
+          var m = /^description#(\d+)$/.exec(k);
+          if (m) rows = Math.max(rows, Number(m[1]));
+        });
+        var blanks = form.querySelectorAll("tbody tr.blank");
+        var vorlage = blanks[blanks.length - 1];
+        while (vorlage && form.querySelectorAll('[name="description"]').length < rows) {
+          var neu = vorlage.cloneNode(true);
+          neu.querySelectorAll("input").forEach(function (i) { i.value = ""; });
+          neu.querySelectorAll("select").forEach(function (sel) { sel.selectedIndex = 0; });
+          vorlage.after(neu);
+          vorlage = neu;
+        }
         places(function (field, i) {
           var was = saved[i];
           if (!was || was.n !== field.name) return;

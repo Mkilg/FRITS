@@ -1511,3 +1511,53 @@ def test_missing_tax_number_on_a_draft_has_a_way_to_the_settings(client, ws):
     assert (
         f'href="/settings?zurueck=/drafts/{draft_id}#steuern">Steuernummer eintragen' in page.text
     )
+
+
+def test_a_deleted_receipt_dropped_again_says_where_it_is(client, ws):
+    # Tester Ahmet (2026-11-28): after deleting an expense, the same photo got "schon eingetragen,
+    # du musst nichts mehr tun" and a link to an entry that wasn't there any more.
+    data = (FIXTURES / "docs" / "20_kaputt.pdf").read_bytes()
+
+    def drop():
+        return client.post(
+            "/expenses/beleg",
+            data={"token": client.token},
+            files={"files": ("baumarkt.pdf", data, "application/pdf")},
+            follow_redirects=True,
+        )
+
+    drop()
+    filename = store.connect(ws.db).execute("SELECT filename FROM jobs").fetchone()["filename"]
+    post(
+        client,
+        "/expenses",
+        date="2026-11-02",
+        vendor="Baumarkt",
+        gross="12,90",
+        category="sonstiges",
+        source_file=filename,
+    )
+    expense_id = store.connect(ws.db).execute("SELECT id FROM expenses").fetchone()["id"]
+    assert "hast du schon eingetragen" in drop().text
+    post(client, f"/expenses/{expense_id}/delete")
+    again = drop()
+    assert "hattest du gelöscht" in again.text
+    assert "Du musst nichts mehr tun" not in again.text
+    page = client.get(f"/expenses?year=2026&gestrichen={expense_id}")
+    assert f'id="gestrichen-{expense_id}" class="gesucht"' in page.text
+    assert 'id="geloescht" open' in page.text
+
+
+def test_inbox_without_ai_goes_to_look_at_by_hand(client, ws):
+    # Testers Ahmet and Jule (2026-11-28): without an AI "1 Datei wartet" stayed forever.
+    (ws.inbox / "notiz.txt").write_text("Bad fliesen bei Peter, 38 Std\n", encoding="utf-8")
+    page = post(client, "/inbox/selbst")
+    assert "1 Datei liegt jetzt hier zum Ansehen" in page.text
+    assert not (ws.inbox / "notiz.txt").exists()
+    assert (ws.check_me / "notiz.txt").exists()
+    assert "Noch keine KI verbunden" in page.text
+
+
+def test_invoices_page_has_a_new_invoice_button(client):
+    page = client.get("/invoices")
+    assert 'action="/drafts/new"' in page.text and "+ Neue Rechnung" in page.text
