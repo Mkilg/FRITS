@@ -9,17 +9,20 @@
   </div>
 </div>
 {% if customers %}
-<ul class="cards">
+{# Paul (Runde 2): Bei 25 Kunden fehlte eine Suche #}
+{% if customers | length > 6 %}<p class="kunden-suche"><label class="field"><span class="sr-only">Kunden suchen</span><input type="search" placeholder="Suchen: Name, Firma, Ort" data-liste-suche="#kundenliste" autocomplete="off"></label></p>{% endif %}
+<ul class="cards" id="kundenliste">
   {% for c in customers %}
   <li class="card"><a href="/customers/{{ c.id }}">
     <strong>{{ c.display_name }}</strong>
     {% if c.land and c.land != "DE" %}<span class="badge muted" title="Kunde im Ausland">{{ countries.get(c.land, c.land) }}</span>{% endif %}
-    {% if c.company %}<span>{{ c.name }}</span>{% endif %}
+    {% if c.company and c.name != c.company %}<span>{{ c.name }}</span>{% endif %}
     <span class="muted">{{ c.address or "Adresse fehlt" }}</span>
     {% if c.hourly_rate %}<span class="muted">{{ c.hourly_rate | eur }} pro Stunde</span>{% endif %}
   </a></li>
   {% endfor %}
 </ul>
+<p class="muted" data-liste-nichts hidden>Kein Kunde passt zu deiner Suche.</p>
 {% else %}
 <p class="muted">Noch keine Kunden.</p>
 {% endif %}

@@ -1824,11 +1824,27 @@ def create_app(
         customer = customer_by(customer_id)
         if customer is None:
             raise HTTPException(404)
+        # Paul (Runde 2): Auf der Kundenseite fehlten die Rechnungen an diesen Kunden
+        conn = db()
+        entwuerfe = {
+            r["id"]
+            for r in conn.execute("SELECT id FROM drafts WHERE customer_id = ?", (customer.id,))
+        }
+        rechnungen = [i for i in list_invoices(conn, today()) if i["draft_id"] in entwuerfe]
         return page(
             request,
             "customer.html",
             customer=customer,
             back_to=None,
+            rechnungen=rechnungen,
+            rechnungen_offen=sum(
+                (
+                    Decimal(str(i["gross"]))
+                    for i in rechnungen
+                    if i["status"] in ("offen", "überfällig")
+                ),
+                Decimal(0),
+            ),
             credits=gutschriften.listing(db(), customer_id=customer.id),
             credit_rates=_credit_rates(customer),
             today_iso=today().isoformat(),
@@ -1926,11 +1942,12 @@ def create_app(
     @app.post("/customers", dependencies=guarded)
     async def customer_save(request: Request):
         form = await request.form()
-        name = str(form.get("name", "")).strip()
-        if not name:
-            flash("Der Kunde braucht einen Namen.", "error")
-            return back("/customers/new")
+        # Paul (Runde 2): Bei Firmen gibt es oft keine Ansprechperson. Dann reicht die Firma.
+        name = str(form.get("name", "")).strip() or str(form.get("company", "")).strip()
         existing = str(form.get("id", "")).strip()
+        if not name:
+            flash("Trag einen Namen oder eine Firma ein.", "error")
+            return back(f"/customers/{existing}" if existing else "/customers/new")
         try:
             rate = parse_amount(str(form.get("hourly_rate", "")))
         except BillingError as exc:

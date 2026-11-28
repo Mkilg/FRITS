@@ -1598,8 +1598,12 @@ def test_rechnungsliste_zeigt_was_offen_ist(client, ws):
         "Noch nicht drin: 1 offene Rechnung aus 2026 über 80,00 €"
         in client.get("/euer?year=2026").text
     )
+    # Paul (Runde 2): Die Kundenseite zeigt ihre Rechnungen
+    kunde = client.get("/customers/erika-meier").text
+    assert "Rechnungen an" in kunde and "2026-0001" in kunde and "Offen: <strong>80,00 €" in kunde
     post(client, "/invoices/2026-0001/paid")
     assert "Nichts offen. Alles bezahlt." in client.get("/invoices").text
+    assert "Nichts offen. 1 Rechnung insgesamt." in client.get("/customers/erika-meier").text
     assert "Noch nicht drin" not in client.get("/euer?year=2026").text
 
 
@@ -1623,3 +1627,13 @@ def test_neue_rechnung_laesst_keine_leeren_entwuerfe_liegen(client, ws):
     mit_kunde = post(client, "/drafts/new", customer="erika-meier").url.path
     assert mit_kunde == erste  # der leere Entwurf bekommt den Kunden
     assert post(client, "/drafts/new").url.path != erste  # jetzt ist er nicht mehr leer
+
+
+def test_kunde_firma_ohne_ansprechperson(client, ws):
+    """Paul (Runde 2): Bei Firmen gibt es oft keine Ansprechperson, das Feld war Pflicht."""
+    post(client, "/customers", company="Lektorat Nord GmbH", address="Hafen 2\n20457 Hamburg")
+    note = (ws.customers / "lektorat-nord-gmbh.md").read_text(encoding="utf-8")
+    assert "Lektorat Nord GmbH" in note
+    seite = client.get("/customers/lektorat-nord-gmbh").text
+    assert '<input name="name" value="">' in seite  # keine doppelte Firma als Person
+    assert "Trag einen Namen oder eine Firma ein" in post(client, "/customers", name="").text

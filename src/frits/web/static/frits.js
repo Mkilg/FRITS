@@ -734,6 +734,23 @@
     if (suche) suche.addEventListener("input", zeigen);
   })();
 
+  // Paul (Runde 2): Suche in langen Listen (Kunden). Zeigt nur, was zum Getippten passt.
+  document.querySelectorAll("[data-liste-suche]").forEach(function (feld) {
+    var liste = document.querySelector(feld.getAttribute("data-liste-suche"));
+    var nichts = document.querySelector("[data-liste-nichts]");
+    if (!liste) return;
+    feld.addEventListener("input", function () {
+      var q = feld.value.trim().toLowerCase();
+      var sichtbar = 0;
+      liste.querySelectorAll(":scope > li").forEach(function (li) {
+        var passt = !q || li.textContent.toLowerCase().indexOf(q) >= 0;
+        li.hidden = !passt;
+        if (passt) sichtbar += 1;
+      });
+      if (nichts) nichts.hidden = sichtbar > 0;
+    });
+  });
+
   // Browsers skip autofocus inside the app's frame: put the cursor there by hand, unless an
   // error note already points at another field.
   (function () {
